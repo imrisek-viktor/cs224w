@@ -19,11 +19,6 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn as nn
-import torch.nn.functional as Fn
-
-
-def ssp(x):
-    return Fn.softplus(x) - math.log(2.0)
 
 
 class RBF(nn.Module):
