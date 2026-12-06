@@ -5,7 +5,7 @@ repo (minus .git and .venv) is copied to a temporary workspace and every script 
 
   ./.venv/bin/python tests/regression.py record /tmp/baseline.json
   ./.venv/bin/python tests/regression.py check  /tmp/baseline.json      # exit 1 on any difference
-  ./.venv/bin/python tests/regression.py check  /tmp/baseline.json -k train   # only checks matching "train"
+  ./.venv/bin/python tests/regression.py check  /tmp/baseline.json -k train   # only checks matching "train" (comma-separate several)
   add --keep to leave the temporary workspace in place for inspection
 
 Training runs are tiny (a few epochs on 16-32 configurations, CPU, fixed threads), so their metrics are
@@ -285,7 +285,7 @@ def main():
     res = {}
     try:
         for name, fn in CHECKS.items():
-            if only and only not in name:
+            if only and not any(k in name for k in only.split(",")):
                 continue
             t = time.time()
             res[name] = fn(ws)
