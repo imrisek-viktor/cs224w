@@ -200,6 +200,72 @@ def evaluate(model, z, R, Fref, Eref, idxs, device, bs, pair_cache):
     return out
 
 
+SPLIT_SEED = 1234  # the random split is the same for every run, seed and mode
+
+
+def random_split(n_frames, ntrain, nval, ntest, seed=SPLIT_SEED):
+    """Train / val / test frame indices from one fixed random permutation of the trajectory.
+
+    Frames of one MD trajectory are strongly correlated, so this split leaks (WRITEUP.md 1.1);
+    the blocked split from src/make_split.py avoids that."""
+    perm = np.random.default_rng(seed).permutation(n_frames)
+    return perm[:ntrain], perm[ntrain:ntrain + nval], perm[ntrain + nval:ntrain + nval + ntest]
+
+
+def load_split(split_file, n_frames, ntrain, nval, ntest):
+    """Blocked split from a split file (keys tr / va / te) if given, else the random split."""
+    if split_file:
+        S = np.load(split_file)
+        return S["tr"], S["va"], S["te"]
+    return random_split(n_frames, ntrain, nval, ntest)
+
+
+def load_pairmask(pairs_file, n_atoms):
+    """Symmetric (n_atoms, n_atoms) bool mask of the extra edges listed in a (K, 2) .npy of atom pairs."""
+    P = np.load(pairs_file)
+    mask = np.zeros((n_atoms, n_atoms), dtype=bool)
+    mask[P[:, 0], P[:, 1]] = mask[P[:, 1], P[:, 0]] = True
+    np.fill_diagonal(mask, False)
+    return mask
+
+
+def build_model(mode, rc, rl, F, L, D, tr, pairs=None, device="cpu"):
+    """A fresh Model whose energy scale and neighbour normalisation come from the training frames `tr` of
+    dataset D. A checkpoint is only valid with the same D / tr as its training run."""
+    e_scale = float(np.sqrt((D["F"][tr] ** 2).mean()))
+    model = Model(mode, rc, rl, F, L, e_shift=0.0, e_scale=e_scale, pairs=pairs).to(device)
+    model.set_norms(torch.tensor(D["R"][tr[:200]]))
+    return model
+
+
+def load_trained(run, D, tr, device="cpu", ckpt="best.pt"):
+    """Rebuild a trained model from its run directory (args.json + checkpoint), in eval mode."""
+    a = json.load(open(Path(run) / "args.json"))
+    pairs = load_pairmask(a["pairs"], len(D["z"])) if a["mode"] == "pairs" else None
+    model = build_model(a["mode"], a["rc"], a["rl"], a["F"], a["L"], D, tr, pairs=pairs, device=device)
+    model.load_state_dict(torch.load(Path(run) / ckpt, map_location=device))
+    return model.eval()
+
+
+def make_scheduler(opt, sched, max_epochs, lr_min):
+    """Epoch-level LR scheduler for 'cosine' / 'plateau'; None for 'wsd' (set per epoch by wsd_lr)."""
+    if sched == "cosine":  # fixed epoch budget -> every run finishes the same schedule
+        return torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=max_epochs, eta_min=lr_min)
+    if sched == "plateau":
+        return torch.optim.lr_scheduler.ReduceLROnPlateau(opt, factor=0.7, patience=15, min_lr=lr_min)
+    return None
+
+
+def wsd_lr(ep, lr, lr_min, max_epochs, decay_epochs):
+    """Warmup-stable-decay without warmup: constant lr, then a linear decay reaching lr_min at the last
+    epoch. Stateless (depends only on the epoch), so a resumed run, even one resumed from another
+    schedule's checkpoint, follows the same curve."""
+    start = max_epochs - decay_epochs
+    if ep < start:
+        return lr
+    return lr + (lr_min - lr) * (ep - start + 1) / decay_epochs
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data/md22_AT-AT.npz")
@@ -246,46 +312,23 @@ def main():
     dev = torch.device(a.device)
 
     D = np.load(a.data)
-    if a.split:  # blocked split from src/make_split.py (ntrain/nval/ntest are taken from the file)
-        S = np.load(a.split)
-        tr, va, te = S["tr"], S["va"], S["te"]
-    else:
-        rng = np.random.default_rng(1234)  # split fixed across seeds/modes
-        perm = rng.permutation(len(D["E"]))
-        tr, va = perm[:a.ntrain], perm[a.ntrain:a.ntrain + a.nval]
-        te = perm[a.ntrain + a.nval:a.ntrain + a.nval + a.ntest]
+    # a split file fixes the frames itself; --ntrain/--nval/--ntest only apply to the random split
+    tr, va, te = load_split(a.split, len(D["E"]), a.ntrain, a.nval, a.ntest)
     z = torch.tensor(D["z"], device=dev)
     R = torch.tensor(D["R"], device=dev)
     Fr = torch.tensor(D["F"], device=dev)
-    e_shift = float(D["E"][tr].mean())
-    e_scale = float(np.sqrt((D["F"][tr] ** 2).mean()))
-    # raw energies (~1e6 kcal/mol) lose precision in float32 -> train on centered energies
-    Er_c = torch.tensor(D["E"] - e_shift, dtype=torch.float32, device=dev)
+    # raw energies (~1e6 kcal/mol) lose precision in float32 -> train on energies centered on the train mean
+    Er_c = torch.tensor(D["E"] - float(D["E"][tr].mean()), dtype=torch.float32, device=dev)
 
     pairmask = None
     if a.mode == "pairs":
-        P = np.load(a.pairs)
-        pairmask = np.zeros((len(D["z"]), len(D["z"])), dtype=bool)
-        pairmask[P[:, 0], P[:, 1]] = pairmask[P[:, 1], P[:, 0]] = True
-        np.fill_diagonal(pairmask, False)
+        pairmask = load_pairmask(a.pairs, len(D["z"]))
         print(f"extra edges: {pairmask.sum() // 2} pairs from {a.pairs}", flush=True)
-    model = Model(a.mode, a.rc, a.rl, a.F, a.L, e_shift=0.0, e_scale=e_scale, pairs=pairmask).to(dev)
-    norms = model.set_norms(torch.tensor(D["R"][tr[:200]]))
+    model = build_model(a.mode, a.rc, a.rl, a.F, a.L, D, tr, pairs=pairmask, device=dev)
+    norms = model.norms
     print(f"avg neighbours/atom: short={norms[0]:.1f} long={norms[1]:.1f}", flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)
-    sched = None
-    if a.sched == "cosine":  # fixed epoch budget -> every run finishes the same schedule
-        sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=a.max_epochs, eta_min=a.lr_min)
-    elif a.sched == "plateau":
-        sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, factor=0.7, patience=15, min_lr=a.lr_min)
-
-    def wsd_lr(ep):
-        """Constant a.lr, then linear decay reaching a.lr_min at the last epoch. Stateless: depends only on
-        the epoch, so a run resumed (even from another schedule's checkpoint) follows the same curve."""
-        start = a.max_epochs - a.decay_epochs
-        if ep < start:
-            return a.lr
-        return a.lr + (a.lr_min - a.lr) * (ep - start + 1) / a.decay_epochs
+    sched = make_scheduler(opt, a.sched, a.max_epochs, a.lr_min)
     nparam = sum(p.numel() for p in model.parameters())
     print(f"mode={a.mode} rc={a.rc} rl={a.rl} params={nparam} device={dev}", flush=True)
 
@@ -316,7 +359,7 @@ def main():
         ep_t = time.time()
         if a.sched == "wsd":
             for gr in opt.param_groups:
-                gr["lr"] = wsd_lr(ep)
+                gr["lr"] = wsd_lr(ep, a.lr, a.lr_min, a.max_epochs, a.decay_epochs)
         ep_lr = opt.param_groups[0]["lr"]  # lr used during this epoch (logged)
         lam = a.lam * min(1.0, ep / max(1, a.lam_ramp_epochs))
         order = tr_t[torch.randperm(len(tr_t))].numpy()
