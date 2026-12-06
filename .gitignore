@@ -5,3 +5,7 @@ __pycache__/
 # original downloads (large; regenerate data/*.npz with src/prep_md22.py)
 *.xyz
 data/raw/
+
+# iCloud/Finder conflict copies ("best 2.pt", "log 3.csv")
+* [0-9]
+* [0-9].*
