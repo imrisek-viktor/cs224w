@@ -4,13 +4,12 @@ usage: ./.venv/bin/python src/zeroshot.py   (run from the project root; uses MPS
 """
 import sys; sys.path.insert(0, "src")
 import numpy as np, torch, train as T
+from fragments import base_labels, base_of_fragment
 dev = torch.device("mps")
 A = np.load("data/md22_AT-AT.npz"); B = np.load("data/md22_AT-AT-CG-CG.npz")
 fragB = np.load("data/md22_AT-AT-CG-CG_fragments.npy"); zB = B["z"]
-def base(k):
-    zs = zB[fragB == k]; n, no = len(zs), (zs == 8).sum()
-    return {16: "G", 13: "C"}.get(n, "T" if no == 2 else "A")
-lab = np.array([base(k) for k in fragB])
+base = lambda k: base_of_fragment(zB[fragB == k])
+lab = base_labels(zB, fragB)
 print("bases per atom:", {b: int((lab == b).sum()) for b in "ATCG"})
 # test split identical to atcg runs
 perm = np.random.default_rng(1234).permutation(len(B["E"])); te = perm[2500:4500]

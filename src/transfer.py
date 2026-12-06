@@ -34,6 +34,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).parent))
 import train as T  # noqa: E402
+from fragments import base_labels, fragment_file  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--data", default="data/md22_AT-AT-CG-CG.npz")
@@ -169,13 +170,8 @@ for b in range(0, len(te), 16):
     eae += (E.detach() - Er_c[idx]).abs().sum().item()
 err = np.concatenate(errs).mean((0, 2))  # per-atom force MAE over test frames
 
-# nucleobase labels (same rule as zeroshot.py) and A/T distance to nearest C/G atom
-frag = np.load(Path(a.data).with_name(Path(a.data).stem + "_fragments.npy"))
-zB = D["z"]
-def base(k):
-    zs = zB[frag == k]; n, no = len(zs), (zs == 8).sum()
-    return {16: "G", 13: "C"}.get(n, "T" if no == 2 else "A")
-lab = np.array([base(k) for k in frag])
+# nucleobase per atom, and distance from each A/T atom to the nearest C/G atom
+lab = base_labels(D["z"], np.load(fragment_file(a.data)))
 Rm = np.median(D["R"][te[:200]], 0)
 dmin = np.linalg.norm(Rm[:, None] - Rm[None], axis=-1)[:, ~np.isin(lab, ["A", "T"])].min(1)
 at = np.isin(lab, ["A", "T"])
