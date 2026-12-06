@@ -5,14 +5,19 @@ frame, and how fast forces decorrelate / atoms move with frame lag.
 
 usage: ./.venv/bin/python src/split_check.py
 """
+import sys
+
 import numpy as np
+
+sys.path.insert(0, "src")
+from train import random_split  # noqa: E402
 
 LAGS = [1, 2, 5, 10, 20, 50]
 for name, ntr, nva, nte in [("AT-AT", 3000, 500, 5000), ("AT-AT-CG-CG", 2000, 500, 2000)]:
     D = np.load(f"data/md22_{name}.npz")
     N = len(D["E"])
-    perm = np.random.default_rng(1234).permutation(N)  # same split as train.py
-    tr = np.sort(perm[:ntr]); te = perm[ntr + nva:ntr + nva + nte]
+    tr, _, te = random_split(N, ntr, nva, nte)
+    tr = np.sort(tr)
     gap = np.abs(te[:, None] - tr[None]).min(1)
     F = D["F"].reshape(N, -1); F = F - F.mean(0)
     ac = [np.mean(np.sum(F[:-l] * F[l:], 1) / np.sqrt(np.sum(F[:-l] ** 2, 1) * np.sum(F[l:] ** 2, 1))) for l in LAGS]

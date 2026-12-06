@@ -31,13 +31,8 @@ import train as T
 
 
 def load_model(run, D, tr):
-    a = json.load(open(Path(run) / "args.json"))
-    assert a["mode"] == "cutoff", "influence models must be cutoff models"
-    m = T.Model("cutoff", a["rc"], a["rl"], a["F"], a["L"],
-                e_scale=float(np.sqrt((D["F"][tr] ** 2).mean())))
-    m.set_norms(torch.tensor(D["R"][tr[:200]]))
-    m.load_state_dict(torch.load(Path(run) / "best.pt", map_location="cpu"))
-    return m.eval()
+    assert json.load(open(Path(run) / "args.json"))["mode"] == "cutoff", "influence models must be cutoff models"
+    return T.load_trained(run, D, tr)
 
 
 def influence(m, z, R):
@@ -79,7 +74,7 @@ def main():
     if a.split:
         tr = np.load(a.split)["tr"]
     else:
-        tr = np.random.default_rng(1234).permutation(len(D["E"]))[:a.ntrain]  # same split as train.py
+        tr = T.random_split(len(D["E"]), a.ntrain, 0, 0)[0]  # same split as train.py
     z = torch.tensor(D["z"]); n = len(z)
     conf = D["R"][tr[np.linspace(0, len(tr) - 1, a.nconf).astype(int)]]
     dmed = np.median(np.linalg.norm(conf[:, :, None] - conf[:, None], axis=-1), axis=0)

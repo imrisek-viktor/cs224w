@@ -17,6 +17,8 @@ SYM = {1: "H", 6: "C", 7: "N", 8: "O", 16: "S"}
 
 
 def fragments(z, R, nframes=200):
+    """Fragment id per atom (flood fill over the bond graph of the median geometry of nframes frames),
+    and that median distance matrix."""
     idx = np.linspace(0, len(R) - 1, min(nframes, len(R))).astype(int)
     d = np.median(np.linalg.norm(R[idx, :, None] - R[idx, None], axis=-1), axis=0)
     rc = np.array([R_COV[int(a)] for a in z])
@@ -35,12 +37,29 @@ def fragments(z, R, nframes=200):
     return frag, d
 
 
+def fragment_file(data_path):
+    """data/<name>.npz -> data/<name>_fragments.npy"""
+    return Path(data_path).with_name(Path(data_path).stem + "_fragments.npy")
+
+
+def base_of_fragment(z_frag):
+    """Nucleobase letter of one fragment from its atomic numbers: G and C by size (16 / 13 atoms),
+    T vs A by oxygen count (2 / 0). Specific to MD22's DNA fragments."""
+    n, n_oxygen = len(z_frag), int((z_frag == 8).sum())
+    return {16: "G", 13: "C"}.get(n, "T" if n_oxygen == 2 else "A")
+
+
+def base_labels(z, frag):
+    """Nucleobase letter ('A', 'T', 'C' or 'G') of every atom."""
+    return np.array([base_of_fragment(z[frag == k]) for k in frag])
+
+
 if __name__ == "__main__":
     for p in sys.argv[1:]:
         D = np.load(p)
         z, R = D["z"], D["R"]
         frag, d = fragments(z, R)
-        np.save(Path(p).with_name(Path(p).stem + "_fragments.npy"), frag)
+        np.save(fragment_file(p), frag)
         iu = np.triu_indices(len(z), 1)
         inter = frag[iu[0]] != frag[iu[1]]
         print(f"{Path(p).stem}: {len(z)} atoms, {frag.max() + 1} fragments, "
