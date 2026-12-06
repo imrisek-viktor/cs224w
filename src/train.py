@@ -266,53 +266,116 @@ def wsd_lr(ep, lr, lr_min, max_epochs, decay_epochs):
     return lr + (lr_min - lr) * (ep - start + 1) / decay_epochs
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--data", default="data/md22_AT-AT.npz")
-    ap.add_argument("--mode", choices=["cutoff", "dense", "gated", "pairs"], default="cutoff")
-    ap.add_argument("--pairs", default=None,
-                    help="pairs mode: .npy of (K, 2) atom-index pairs added as extra edges (with --rl as their cutoff)")
-    ap.add_argument("--rc", type=float, default=5.0)
-    ap.add_argument("--rl", type=float, default=20.0)
-    ap.add_argument("--F", type=int, default=64)
-    ap.add_argument("--L", type=int, default=3)
-    ap.add_argument("--ntrain", type=int, default=3000)
-    ap.add_argument("--nval", type=int, default=500)
-    ap.add_argument("--ntest", type=int, default=5000)
-    ap.add_argument("--split", default=None, help="data/<name>_split.npz (blocked split); default: random split")
-    ap.add_argument("--bs", type=int, default=16)
-    ap.add_argument("--lr", type=float, default=5e-4)
-    ap.add_argument("--wE", type=float, default=1.0, help="weight on per-atom energy MSE")
-    ap.add_argument("--wF", type=float, default=1.0)
-    ap.add_argument("--clip", type=float, default=1000.0)
-    ap.add_argument("--lam", type=float, default=0.0, help="gate sparsity weight (gated mode)")
-    ap.add_argument("--lam_ramp_epochs", type=int, default=50)
-    ap.add_argument("--hours", type=float, default=1.0, help="wall-clock training budget")
-    ap.add_argument("--max_epochs", type=int, default=100000)
-    ap.add_argument("--sched", choices=["plateau", "cosine", "wsd"], default="plateau",
-                    help="wsd = warmup-stable-decay: constant --lr, then linear decay to --lr_min over the "
-                         "last --decay_epochs of --max_epochs")
-    ap.add_argument("--decay_epochs", type=int, default=200, help="wsd: length of the final decay")
-    ap.add_argument("--lr_min", type=float, default=1e-6)
-    ap.add_argument("--save_at", type=int, nargs="*", default=[],
-                    help="also keep a copy of the full training state after these epochs (stable_ep<N>.pt), "
-                         "e.g. to branch off a short decay later")
-    ap.add_argument("--resume", action="store_true", help="continue from <out>/last.pt if present")
-    ap.add_argument("--eval_bs", type=int, default=16, help="eval batch (large ones blow MPS memory)")
-    ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--device", default="cpu")
-    ap.add_argument("--threads", type=int, default=2)
-    ap.add_argument("--out", required=True)
-    a = ap.parse_args()
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    g = ap.add_argument_group("data")
+    g.add_argument("--data", default="data/md22_AT-AT.npz")
+    g.add_argument("--split", default=None, help="data/<name>_split.npz (blocked split); default: random split")
+    g.add_argument("--ntrain", type=int, default=3000, help="random split only")
+    g.add_argument("--nval", type=int, default=500, help="random split only")
+    g.add_argument("--ntest", type=int, default=5000, help="random split only")
+    g = ap.add_argument_group("model")
+    g.add_argument("--mode", choices=["cutoff", "dense", "gated", "pairs"], default="cutoff")
+    g.add_argument("--pairs", default=None,
+                   help="pairs mode: .npy of (K, 2) atom-index pairs added as extra edges (with --rl as their cutoff)")
+    g.add_argument("--rc", type=float, default=5.0, help="short-range cutoff (Å)")
+    g.add_argument("--rl", type=float, default=20.0, help="long-range / extra-edge cutoff (Å)")
+    g.add_argument("--F", type=int, default=64, help="feature width")
+    g.add_argument("--L", type=int, default=3, help="interaction layers")
+    g = ap.add_argument_group("loss")
+    g.add_argument("--wE", type=float, default=1.0, help="weight on per-atom energy MSE")
+    g.add_argument("--wF", type=float, default=1.0, help="weight on force MSE")
+    g.add_argument("--lam", type=float, default=0.0, help="gate sparsity weight (gated mode)")
+    g.add_argument("--lam_ramp_epochs", type=int, default=50, help="epochs to ramp lam linearly from 0")
+    g = ap.add_argument_group("optimisation")
+    g.add_argument("--bs", type=int, default=16)
+    g.add_argument("--lr", type=float, default=5e-4)
+    g.add_argument("--clip", type=float, default=1000.0, help="gradient-norm clip")
+    g.add_argument("--sched", choices=["plateau", "cosine", "wsd"], default="plateau",
+                   help="wsd = warmup-stable-decay: constant --lr, then linear decay to --lr_min over the "
+                        "last --decay_epochs of --max_epochs")
+    g.add_argument("--decay_epochs", type=int, default=200, help="wsd: length of the final decay")
+    g.add_argument("--lr_min", type=float, default=1e-6)
+    g.add_argument("--max_epochs", type=int, default=100000)
+    g.add_argument("--hours", type=float, default=1.0, help="wall-clock training budget")
+    g.add_argument("--seed", type=int, default=0)
+    g = ap.add_argument_group("run")
+    g.add_argument("--out", required=True, help="run directory")
+    g.add_argument("--resume", action="store_true", help="continue from <out>/last.pt if present")
+    g.add_argument("--save_at", type=int, nargs="*", default=[],
+                   help="also keep a copy of the full training state after these epochs (stable_ep<N>.pt), "
+                        "e.g. to branch off a short decay later")
+    g.add_argument("--eval_bs", type=int, default=16, help="eval batch (large ones blow MPS memory)")
+    g.add_argument("--device", default="cpu")
+    g.add_argument("--threads", type=int, default=2)
+    return ap.parse_args(argv)
 
+
+def resume(out, model, opt, sched, sched_name, dev):
+    """Load <out>/last.pt into model / optimizer / scheduler. Returns (first epoch, best val F, hours so far)."""
+    ck = torch.load(out / "last.pt", map_location=dev)
+    model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"])
+    # checkpoints from before "sched_type" was saved: infer it from the scheduler state
+    old_type = ck.get("sched_type", "cosine" if "T_max" in (ck.get("sched") or {}) else "plateau")
+    if sched is not None and old_type == sched_name:
+        sched.load_state_dict(ck["sched"])
+    elif sched is not None:
+        print(f"note: checkpoint used another LR schedule; starting a fresh {sched_name} schedule", flush=True)
+    start_ep, best, prev_h = ck["epoch"] + 1, ck["best"], ck["hours"]
+    print(f"resumed from epoch {start_ep} (best val F {best:.3f}, {prev_h:.2f} h so far, "
+          f"checkpoint lr {opt.param_groups[0]['lr']:.3g})", flush=True)
+    return start_ep, best, prev_h
+
+
+def open_log(out, start_ep):
+    """Open <out>/log.csv for writing. On resume, keep the rows before start_ep (drop rows newer than the
+    checkpoint). Returns (file, DictWriter or None until the first row fixes the columns)."""
+    path = out / "log.csv"
+    rows = list(csv.DictReader(open(path))) if start_ep > 0 and path.exists() else []
+    log, w = open(path, "w", newline=""), None
+    if rows:
+        w = csv.DictWriter(log, fieldnames=list(rows[0].keys())); w.writeheader()
+        w.writerows(r for r in rows if int(r["epoch"]) < start_ep)
+        log.flush()
+    return log, w
+
+
+def train_epoch(model, opt, z, R, Fr, Er_c, order, a, lam, dev, pc):
+    """One pass over the training frames in `order`. Returns (mean loss, edge stats and size of last batch)."""
+    n_atoms = R.shape[1]
+    lsum, nb, stats, idx = 0.0, 0, None, None
+    for b in range(0, len(order), a.bs):
+        idx = order[b:b + a.bs]
+        E, F, g, stats = run_batch(model, z, R, idx, dev, pc, need_graph=True)
+        # energy error per atom so the energy term doesn't swamp the force term
+        loss = a.wE * (((E - Er_c[idx]) / n_atoms) ** 2).mean() + a.wF * ((F - Fr[idx]) ** 2).mean()
+        if g is not None and lam > 0:
+            loss = loss + lam * g.mean()
+        opt.zero_grad()
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), a.clip)
+        opt.step()
+        lsum += loss.item(); nb += 1
+    return lsum / nb, stats, len(idx)
+
+
+def free_device_cache(dev):
+    if dev.type == "mps":  # release the allocator cache so several MPS jobs fit in unified memory
+        torch.mps.empty_cache()
+    elif dev.type == "cuda":  # several jobs may share one Colab GPU
+        torch.cuda.empty_cache()
+
+
+def main():
+    a = parse_args()
     torch.set_num_threads(a.threads)
     torch.manual_seed(a.seed)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     json.dump(vars(a), open(out / "args.json", "w"), indent=2)
     dev = torch.device(a.device)
 
+    # ---- data ----
     D = np.load(a.data)
-    # a split file fixes the frames itself; --ntrain/--nval/--ntest only apply to the random split
     tr, va, te = load_split(a.split, len(D["E"]), a.ntrain, a.nval, a.ntest)
     z = torch.tensor(D["z"], device=dev)
     R = torch.tensor(D["R"], device=dev)
@@ -320,6 +383,7 @@ def main():
     # raw energies (~1e6 kcal/mol) lose precision in float32 -> train on energies centered on the train mean
     Er_c = torch.tensor(D["E"] - float(D["E"][tr].mean()), dtype=torch.float32, device=dev)
 
+    # ---- model and optimizer ----
     pairmask = None
     if a.mode == "pairs":
         pairmask = load_pairmask(a.pairs, len(D["z"]))
@@ -332,27 +396,12 @@ def main():
     nparam = sum(p.numel() for p in model.parameters())
     print(f"mode={a.mode} rc={a.rc} rl={a.rl} params={nparam} device={dev}", flush=True)
 
-    # --- resume: last.pt holds model/optimizer/scheduler state after every epoch ---
+    # ---- training: last.pt holds the full state after every epoch, best.pt the best-validation weights ----
     start_ep, best, prev_h = 0, float("inf"), 0.0
     if a.resume and (out / "last.pt").exists():
-        ck = torch.load(out / "last.pt", map_location=dev)
-        model.load_state_dict(ck["model"]); opt.load_state_dict(ck["opt"])
-        if sched is not None and ck.get("sched_type", "cosine" if "T_max" in (ck.get("sched") or {}) else "plateau") == a.sched:
-            sched.load_state_dict(ck["sched"])
-        elif sched is not None:
-            print(f"note: checkpoint used another LR schedule; starting a fresh {a.sched} schedule", flush=True)
-        start_ep, best, prev_h = ck["epoch"] + 1, ck["best"], ck["hours"]
-        print(f"resumed from epoch {start_ep} (best val F {best:.3f}, {prev_h:.2f} h so far, "
-              f"checkpoint lr {opt.param_groups[0]['lr']:.3g})", flush=True)
-    rows = list(csv.DictReader(open(out / "log.csv"))) if start_ep > 0 and (out / "log.csv").exists() else []
-    log = open(out / "log.csv", "w", newline="")
-    w = None
-    if rows:  # keep the existing history up to the checkpoint; drop rows newer than it
-        w = csv.DictWriter(log, fieldnames=list(rows[0].keys())); w.writeheader()
-        w.writerows(r for r in rows if int(r["epoch"]) < start_ep)
-        log.flush()
+        start_ep, best, prev_h = resume(out, model, opt, sched, a.sched, dev)
+    log, w = open_log(out, start_ep)
     pc, t0 = {}, time.time()
-    n_atoms = R.shape[1]
     tr_t = torch.tensor(tr)
     ep = start_ep - 1
     for ep in range(start_ep, a.max_epochs):
@@ -363,33 +412,18 @@ def main():
         ep_lr = opt.param_groups[0]["lr"]  # lr used during this epoch (logged)
         lam = a.lam * min(1.0, ep / max(1, a.lam_ramp_epochs))
         order = tr_t[torch.randperm(len(tr_t))].numpy()
-        lsum, nb, stats = 0.0, 0, None
-        for b in range(0, len(order), a.bs):
-            idx = order[b:b + a.bs]
-            E, F, g, stats = run_batch(model, z, R, idx, dev, pc, need_graph=True)
-            # energy error per atom so the energy term doesn't swamp the force term
-            loss = a.wE * (((E - Er_c[idx]) / n_atoms) ** 2).mean() + a.wF * ((F - Fr[idx]) ** 2).mean()
-            if g is not None and lam > 0:
-                loss = loss + lam * g.mean()
-            opt.zero_grad()
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), a.clip)
-            opt.step()
-            lsum += loss.item(); nb += 1
+        train_loss, stats, last_bs = train_epoch(model, opt, z, R, Fr, Er_c, order, a, lam, dev, pc)
         v = evaluate(model, z, R, Fr, Er_c, va, dev, a.eval_bs, pc)
-        if dev.type == "mps":  # release the allocator cache so several MPS jobs fit in unified memory
-            torch.mps.empty_cache()
-        elif dev.type == "cuda":  # several jobs may share one Colab GPU
-            torch.cuda.empty_cache()
+        free_device_cache(dev)
         if a.sched == "cosine":
             sched.step()
         elif a.sched == "plateau":
             sched.step(v["f_mae"])
         hours = prev_h + (time.time() - t0) / 3600
-        # note: older rows (cosine/plateau runs before this change) logged the lr for the *next* epoch
+        # note: rows of older cosine/plateau runs logged the lr of the *next* epoch
         row = {"epoch": ep, "time_h": hours, "epoch_s": time.time() - ep_t,
-               "lr": ep_lr, "lam": lam, "train_loss": lsum / nb,
-               "n_short_per_mol": stats["n_short"] / len(idx), "n_long_per_mol": stats["n_long"] / len(idx),
+               "lr": ep_lr, "lam": lam, "train_loss": train_loss,
+               "n_short_per_mol": stats["n_short"] / last_bs, "n_long_per_mol": stats["n_long"] / last_bs,
                **{f"val_{k}": x for k, x in v.items()}}
         if w is None:
             w = csv.DictWriter(log, fieldnames=list(row.keys())); w.writeheader()
@@ -409,6 +443,7 @@ def main():
         if hours > a.hours:
             break
 
+    # ---- test: best-validation weights ----
     model.load_state_dict(torch.load(out / "best.pt", map_location=dev))
     t = evaluate(model, z, R, Fr, Er_c, te, dev, a.eval_bs, pc)
     t["best_val_f_mae"] = best
