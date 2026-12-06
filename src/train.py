@@ -61,15 +61,19 @@ class CFConv(nn.Module):
 
 
 class Interaction(nn.Module):
-    def __init__(self, F, nrbf, long_range):
+    def __init__(self, F, nrbf, long_range, global_node=False):
         super().__init__()
         self.short = CFConv(F, nrbf)
         self.long = CFConv(F, nrbf) if long_range else None
         if long_range:  # long channel starts switched off: at init the model *is* the cutoff model
             nn.init.zeros_(self.long.filt[-1].weight); nn.init.zeros_(self.long.filt[-1].bias)
+        # global node: every atom receives an MLP of the molecule's mean atom state (also starts switched off)
+        self.glob = nn.Sequential(nn.Linear(F, F), nn.Softplus(), nn.Linear(F, F)) if global_node else None
+        if global_node:
+            nn.init.zeros_(self.glob[-1].weight); nn.init.zeros_(self.glob[-1].bias)
         self.out = nn.Sequential(nn.Linear(F, F), nn.Softplus(), nn.Linear(F, F))
 
-    def forward(self, h, se, le, norms):
+    def forward(self, h, se, le, norms, batch=None, nmol=None):
         # sums are divided by fixed average neighbour counts (like avg_num_neighbors in NequIP/MACE);
         # without this, ~40 long-range neighbours per atom swamp the update and training stalls.
         # The long norm is the *dense* count, so a gate g_ij < 1 really shrinks the edge's contribution.
@@ -79,11 +83,15 @@ class Interaction(nn.Module):
             lsrc, ldst, lrbf, lw = le
             lagg = torch.zeros_like(h).index_add_(0, ldst, self.long.message(h, lsrc, lrbf) * lw[:, None])
             agg = agg + lagg / norms[1]
+        if self.glob is not None:
+            tot = torch.zeros(nmol, h.shape[1], device=h.device, dtype=h.dtype).index_add_(0, batch, h)
+            cnt = torch.zeros(nmol, device=h.device, dtype=h.dtype).index_add_(0, batch, torch.ones_like(h[:, 0]))
+            agg = agg + self.glob(tot / cnt[:, None])[batch]
         return h + self.out(agg)
 
 
 class Model(nn.Module):
-    def __init__(self, mode, rc, rl, F=64, L=3, nrbf=50, e_shift=0.0, e_scale=1.0, pairs=None):
+    def __init__(self, mode, rc, rl, F=64, L=3, nrbf=50, e_shift=0.0, e_scale=1.0, pairs=None, global_node=False):
         super().__init__()
         self.mode, self.rc, self.rl = mode, rc, rl
         self.emb = nn.Embedding(20, F)
@@ -102,7 +110,8 @@ class Model(nn.Module):
             self.lrbf = RBF(rl, nrbf, rmin=rc) if mode != "cutoff" else None
         # layer 0 is always short-range only (gate reads its output); later layers get the long channel
         self.layers = nn.ModuleList(
-            [Interaction(F, nrbf, long_range=(mode != "cutoff" and l > 0)) for l in range(L)])
+            [Interaction(F, nrbf, long_range=(mode != "cutoff" and l > 0), global_node=global_node and l > 0)
+             for l in range(L)])
         self.readout = nn.Sequential(nn.Linear(F, F // 2), nn.Softplus(), nn.Linear(F // 2, 1))
         # zero-init the last readout layer: initial E ~ 0 (targets are centered). Otherwise the
         # initial energy error (~700 kcal/mol) dominates the gradient and force learning stalls.
@@ -151,7 +160,7 @@ class Model(nn.Module):
                     gates = g
                     lw = lw * g
                 le = (ls, ld, lrbf, lw)
-            h = layer(h, se, le if k > 0 else None, self.norms)
+            h = layer(h, se, le if k > 0 else None, self.norms, batch, nmol)
         e_atom = self.readout(h).squeeze(-1)
         E = torch.zeros(nmol, device=h.device, dtype=h.dtype).index_add_(0, batch, e_atom)
         E = E * self.e_scale + self.e_shift
@@ -212,6 +221,8 @@ def main():
     ap.add_argument("--pairs", default=None,
                     help="pairs mode: .npy of (K, 2) atom-index pairs added as extra edges (with --rl as their cutoff)")
     ap.add_argument("--rc", type=float, default=5.0)
+    ap.add_argument("--global_node", action="store_true",
+                    help="layers >= 2 also get an MLP of the molecule's mean atom state (a global/virtual node)")
     ap.add_argument("--rl", type=float, default=20.0)
     ap.add_argument("--F", type=int, default=64)
     ap.add_argument("--L", type=int, default=3)
@@ -274,7 +285,8 @@ def main():
         pairmask[P[:, 0], P[:, 1]] = pairmask[P[:, 1], P[:, 0]] = True
         np.fill_diagonal(pairmask, False)
         print(f"extra edges: {pairmask.sum() // 2} pairs from {a.pairs}", flush=True)
-    model = Model(a.mode, a.rc, a.rl, a.F, a.L, e_shift=0.0, e_scale=e_scale, pairs=pairmask).to(dev)
+    model = Model(a.mode, a.rc, a.rl, a.F, a.L, e_shift=0.0, e_scale=e_scale, pairs=pairmask,
+                  global_node=a.global_node).to(dev)
     norms = model.set_norms(torch.tensor(D["R"][tr[:200]]))
     print(f"avg neighbours/atom: short={norms[0]:.1f} long={norms[1]:.1f}", flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)

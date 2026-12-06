@@ -1,0 +1,14 @@
+{
+  "run": "runs/edges_blocked/atcg/all",
+  "mode": "langevin",
+  "T": 300.0,
+  "ps_done": 0.65,
+  "stable": false,
+  "broken_at_ps": 0.15,
+  "max_bond_change": 132.09590720647478,
+  "min_dist": 0.12195836886994217,
+  "mean_temp": 4285.959873695361,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 4.952709308037391
+}

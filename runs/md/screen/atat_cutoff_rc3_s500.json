@@ -1,0 +1,14 @@
+{
+  "run": "runs/edges_blocked/atat/cutoff_rc3",
+  "mode": "langevin",
+  "T": 400.0,
+  "ps_done": 0.8200000000000001,
+  "stable": false,
+  "broken_at_ps": 0.32,
+  "max_bond_change": 0.890204041070622,
+  "min_dist": 0.9573995721408766,
+  "mean_temp": 387.13253918864757,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 3.276220036715996
+}

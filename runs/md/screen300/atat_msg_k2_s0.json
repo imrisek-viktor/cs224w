@@ -1,0 +1,14 @@
+{
+  "run": "runs/overnight/atat/msg_k2_s0",
+  "mode": "langevin",
+  "T": 300.0,
+  "ps_done": 2.0100000000000002,
+  "stable": false,
+  "broken_at_ps": 1.51,
+  "max_bond_change": 5.135691031208744,
+  "min_dist": 0.8912618439551988,
+  "mean_temp": 416.06326096204907,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 1.788323554233532
+}

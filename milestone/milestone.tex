@@ -1,0 +1,193 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath,amsfonts}
+\usepackage{graphicx}
+\usepackage{enumitem}
+\setlist{itemsep=1pt, topsep=1.5pt, parsep=0pt, leftmargin=*}
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{1.2ex plus .3ex minus .2ex}{0.6ex plus .2ex}
+\titlespacing*{\paragraph}{0pt}{0.8ex plus .3ex minus .2ex}{0.8em}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+
+% References not in the proposal's references.bib. Written to a file at compile time.
+\begin{filecontents*}[overwrite]{milestone_extra.bib}
+@inproceedings{topping2022oversquashing,
+  title     = {Understanding over-squashing and bottlenecks on graphs via curvature},
+  author    = {Topping, Jake and Di Giovanni, Francesco and Chamberlain, Benjamin Paul and Dong, Xiaowen and Bronstein, Michael M.},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2022}
+}
+@article{hu2024wsd,
+  title   = {MiniCPM: Unveiling the Potential of Small Language Models with Scalable Training Strategies},
+  author  = {Hu, Shengding and others},
+  journal = {arXiv preprint arXiv:2404.06395},
+  year    = {2024}
+}
+\end{filecontents*}
+
+\title{\Large Which Atoms Need to Talk? Selecting Edges for Fast GNN Force Fields\\[2pt]
+\normalsize CS224W Project Milestone}
+\author{Viktor Imrisek \and Emiyare Ikwut-Ukwa\\ Stanford University}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-2.5em}
+
+\paragraph{Code.} All code, run logs and a detailed experiment log (\texttt{WRITEUP.md}) are at
+\url{https://github.com/imrisek-viktor/cs224w-md22-transfer}. This includes dataset processing
+(\texttt{src/prep\_md22.py}, \texttt{src/make\_split.py}), the model and training loop
+(\texttt{src/train.py}), edge selection (\texttt{src/edge\_select.py}) and the experiment queues in
+\texttt{runs/}.
+
+\section{Motivation}
+
+Molecular dynamics (MD) simulates the movement of molecules by iteratively computing the force on
+each atom, then using those forces to calculate movement over very short time scales (typically,
+femtoseconds). These simulations are important for both structural biology and drug discovery.
+Classical force fields compute forces quickly but approximately from fixed functional forms.
+Alternatively, quantum methods like density functional theory (DFT) are more accurate but scale
+roughly cubically with system size, ruling out long simulations of complex biomolecules.
+
+Machine-learned force fields (MLFFs) attempt to provide accurate MD simulations at lower
+computational cost. MLFFs are trained on DFT data and can reach near-DFT performance at a fraction
+of the cost~\citep{unke2021mlff}. Most MLFFs are GNNs in which nodes represent atoms and, for
+some fixed radius $r_c$, edges connect atoms less than $r_c$ apart. Models predict the total energy
+$E$, and forces follow using $\mathbf{F}_i = -\partial E / \partial \mathbf{r}_i$.
+
+The cutoff radius sets a trade-off. Every MD step evaluates the GNN, and its cost is proportional to the
+number of edges, which grows roughly as $r_c^3$. A larger radius lets an atom see more of its
+environment directly, while with a small radius distant atoms only interact through several rounds
+of message passing, which dilutes their information (\emph{over-squashing}~\citep{topping2022oversquashing}).
+Non-covalent interactions such as hydrogen bonds and $\pi$-stacking, which govern biomolecules,
+are the ones most at risk. Our project asks \textbf{which atoms need to talk}, meaning which edges a
+force field actually needs. Rather than all pairs within a large radius, can a cheap short-radius
+graph plus a few well-chosen extra edges match the accuracy of the large radius at a fraction of
+the cost?
+
+\section{Dataset}
+
+We use MD22~\citep{chmiela2023md22}, a public benchmark (\url{http://sgdml.org}) of seven molecular
+systems with 42 to 370 atoms. We chose it because it was designed to include non-local
+interactions. Each system is a set of configurations from \emph{ab initio} MD at 400--500\,K,
+labeled with DFT energies and forces. The model input is the atomic numbers and positions of a
+configuration, and the targets are its total energy and per-atom forces. We train one model per
+system.
+
+We use two systems. \textbf{AT-AT} (60 atoms, 20{,}001 configurations) consists of two stacked
+adenine--thymine base pairs. Its four bases are not covalently bonded to each other but are held
+together only by hydrogen bonds and $\pi$-stacking, so every interaction between them is
+non-local. \textbf{AT-AT-CG-CG} (118 atoms, 10{,}153 configurations) adds two guanine--cytosine
+pairs and is about 20\,\AA\ across.
+
+\paragraph{Processing.} We convert the MD22 files to arrays of atomic numbers, positions
+(\AA), energies (kcal/mol) and forces (kcal/mol/\AA), and label each atom with its base, found as
+connected components of the covalent bond graph. Energies are shifted by the training mean.
+We sample 3000/500/5000 (AT-AT) and 2000/500/2000 (AT-AT-CG-CG) configurations for
+train/validation/test. These are random samples from a single trajectory, so test
+configurations are often only 2--3 MD steps from a training configuration, which makes absolute
+errors optimistic. All models share the split, so comparisons between them are fair. For the final
+report we will switch to a blocked split (contiguous trajectory segments with gaps between them).
+
+\section{Model}
+
+We implement a SchNet-style~\citep{schutt2017schnet} message-passing network in PyTorch. It uses
+only interatomic distances, so the energy is invariant to rotations and translations. Node
+features $\mathbf{h}_i^{(0)}$ embed the atomic number $z_i$, and each of $L=3$ layers (64 features)
+updates
+\begin{equation}
+\mathbf{h}_i \leftarrow \mathbf{h}_i + \sum_{j:\, d_{ij} < r_c} \phi\big(\mathbf{h}_j, \mathrm{rbf}(d_{ij})\big)\, f_c(d_{ij})
+\;+\; \sum_{j \in \mathcal{S}(i)} \tilde{\phi}\big(\mathbf{h}_j, \widetilde{\mathrm{rbf}}(d_{ij})\big)\, \tilde{f}(d_{ij}),
+\label{eq:update}
+\end{equation}
+where $d_{ij}$ is the interatomic distance, $\mathrm{rbf}$ is a radial basis expansion (50 Gaussians
+on $[0, r_c]$), $f_c$ is a cosine envelope that vanishes at $r_c$, and $\phi$ is a continuous filter
+convolution. The energy is $E = \sum_i \psi(\mathbf{h}_i^{(L)})$ and forces are $\mathbf{F}_i =
+-\partial E/\partial \mathbf{r}_i$ via autograd. We train on the per-atom energy and force mean
+squared errors with Adam.
+
+The first sum is a standard cutoff model. The second sum is the \textbf{extra-edge channel}, a
+fixed set of selected pairs $\mathcal{S}$ outside the cutoff with its own filter $\tilde{\phi}$ and
+distance basis on $[0, 7]$\,\AA\ (layers $\geq 2$ only). Its output layer starts at zero, so training
+starts from the plain cutoff model. A fixed edge list needs no per-configuration scoring and keeps
+the energy smooth, since edges never switch on or off (which would break energy conservation in MD).
+
+\paragraph{Selecting edges by influence.} Following over-squashing analyses~\citep{topping2022oversquashing},
+we measure how much atom $j$ affects the force on atom $i$ in a trained model,
+\begin{equation}
+I_{ij} = \Big\| \frac{\partial \mathbf{F}_i}{\partial \mathbf{r}_j} \Big\|_F
+= \Big\| \frac{\partial^2 E}{\partial \mathbf{r}_i\, \partial \mathbf{r}_j} \Big\|_F,
+\end{equation}
+a $3\times3$ block of the energy Hessian, computed with autograd and averaged over 100--200
+training configurations. We train a \emph{teacher} with a large radius (5 or 6\,\AA) and rank
+candidate pairs (median distance between 3\,\AA\ and the teacher's radius) in four ways. The
+\textbf{teacher} ranking uses $I_{ij}$ of the teacher. The \textbf{influence gap}
+$\max(0,\, I^{\text{teacher}}_{ij} - I^{\text{student}}_{ij})$ ranks by the influence a 3\,\AA\
+\emph{student} fails to carry through multi-hop paths, which is our over-squashing hypothesis.
+\textbf{Nearest} (shortest median distance) and \textbf{random} are baselines. A budget of $k$ means
+$k$ extra edges per atom on average, or $kN/2$ pairs.
+
+\section{Change from the proposal}
+
+The proposal put a learned gate on every long-range edge. We dropped it for two reasons. First, on
+AT-AT a 5\,\AA\ cutoff model already matched a model with all long-range edges (test force MAE 1.24 vs
+1.25 kcal/mol/\AA), so the gate had nothing to select. Second, a soft gate saves no compute, because
+every gated message is still computed. There is, however, a large gap between short radii (2.03 at
+3\,\AA\ vs 1.24 at 5\,\AA, with 2.4$\times$ more edges). We therefore ask which few extra edges a cheap
+3\,\AA\ graph needs to close it, at a fixed edge budget where the savings are real.
+
+\section{Preliminary results}
+
+We train plain cutoff models and a 3\,\AA\ model plus $k$ selected edges per atom (one seed), with a
+warmup-stable-decay learning rate schedule~\citep{hu2024wsd} for 1200 (AT-AT) or 800 (AT-AT-CG-CG)
+epochs. Cost is training time per epoch on an Apple M4 Pro GPU. Table~\ref{tab:results} shows
+AT-AT-CG-CG. A 3\,\AA\ graph with 4 teacher-selected edges per atom reaches 1.39, against 1.79 for the
+best plain cutoff, at two thirds of its cost. Random edges at the same budget do not help, so the
+choice of edges matters. Teacher and nearest selection tie, and the influence gap did worse on AT-AT.
+On AT-AT the selected graph also beats 5\,\AA\ (0.95 vs 1.06) with 35\% fewer edges. These numbers use a
+random frame split, where test frames lie close to training frames along the trajectory. A full
+rerun on a blocked split with gaps of over 100 MD steps is in progress.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{lrrr}
+\toprule
+model & edges & s/epoch & force MAE \\
+\midrule
+cutoff 3\,\AA & 880 & 3.2 & 2.21 \\
+cutoff 4\,\AA & 1580 & 4.6 & 1.85 \\
+cutoff 5\,\AA & 2600 & 6.7 & 1.79 \\
+cutoff 6\,\AA & 3780 & 8.8 & 1.86 \\
+\midrule
+3\,\AA\ + teacher, $k$=4 & 1350 & 4.5 & \textbf{1.39} \\
+3\,\AA\ + nearest, $k$=4 & 1350 & 4.5 & 1.40 \\
+3\,\AA\ + random, $k$=4 & 1310 & 4.5 & 1.90 \\
+3\,\AA\ + teacher, $k$=8 & 1800 & 5.4 & 1.41 \\
+\bottomrule
+\end{tabular}
+\caption{AT-AT-CG-CG test force MAE (kcal/mol/\AA) and directed edges per molecule. One seed, random split.}
+\label{tab:results}
+\end{table}
+
+\paragraph{Next steps.} A control with all 3--6\,\AA\ pairs in the extra-edge channel, more seeds, a
+learned edge scorer that transfers to new molecules, and short MD stability tests.
+
+\section{Transfer experiments}
+
+% Emiyare: transfer AT-AT -> AT-AT-CG-CG.
+
+\bibliographystyle{plainnat}
+\bibliography{references,milestone_extra}
+
+\end{document}

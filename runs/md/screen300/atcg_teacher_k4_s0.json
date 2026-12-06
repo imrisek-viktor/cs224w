@@ -1,0 +1,14 @@
+{
+  "run": "runs/edges_blocked/atcg/teacher_k4",
+  "mode": "langevin",
+  "T": 300.0,
+  "ps_done": 0.61,
+  "stable": false,
+  "broken_at_ps": 0.11,
+  "max_bond_change": 69.90246501043286,
+  "min_dist": 0.6750160529412664,
+  "mean_temp": 657.4113481736408,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 3.093262969470415
+}

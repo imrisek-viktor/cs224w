@@ -1,0 +1,42 @@
+19:15 18 of 18 jobs to run
+19:15 started atcg/cutoff_rc6 on mps pid 29334
+19:15 started atat/cutoff_rc5 on mps pid 29335
+19:15 started atat/cutoff_rc3 on mps pid 29336
+19:15 started atcg/cutoff_rc3 on cpu pid 29337
+19:15 started atat/cutoff_rc4 on cpu pid 29338
+21:39 finished atat/cutoff_rc3 exit 0
+21:39 started atcg/cutoff_rc5 on mps pid 32170
+22:14 finished atcg/cutoff_rc6 exit 0
+22:14 edge selection started for atcg
+22:14 started atcg/cutoff_rc4 on mps pid 32729
+22:31 edge selection finished for atcg exit 0
+22:31 started atcg/nearest_k8 on cpu pid 33577
+23:12 finished atat/cutoff_rc5 exit 0
+23:12 edge selection started for atat
+23:12 started atcg/teacher_k4 on mps pid 34721
+23:15 edge selection finished for atat exit 0
+00:15 finished atcg/cutoff_rc4 exit 0
+00:15 started atcg/all on mps pid 35909
+00:22 finished atcg/cutoff_rc3 exit 0
+00:22 started atat/gap_k4 on cpu pid 36030
+00:24 finished atcg/cutoff_rc5 exit 0
+00:24 started atcg/nearest_k4 on mps pid 36081
+01:13 finished atcg/teacher_k4 exit 0
+01:13 started atcg/random_k4 on mps pid 37022
+02:16 finished atcg/nearest_k4 exit 0
+02:16 started atcg/teacher_k8 on mps pid 38424
+02:50 finished atcg/all exit 0
+02:50 started atat/teacher_k4 on mps pid 39031
+03:14 finished atcg/random_k4 exit 0
+03:14 started atat/nearest_k4 on mps pid 39388
+04:09 finished atcg/teacher_k8 exit 0
+04:24 finished atat/cutoff_rc4 exit 0
+04:24 started atat/random_k4 on cpu pid 40495
+05:17 finished atat/teacher_k4 exit 0
+05:31 finished atat/nearest_k4 exit 0
+06:49 finished atcg/nearest_k8 exit 0
+06:49 started atat/all on cpu pid 42582
+07:37 finished atat/gap_k4 exit 0
+10:14 finished atat/random_k4 exit 0
+12:24 finished atat/all exit 0
+12:25 all done

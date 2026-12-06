@@ -1,0 +1,14 @@
+{
+  "run": "runs/edges_blocked/atcg/cutoff_rc6",
+  "mode": "langevin",
+  "T": 400.0,
+  "ps_done": 1.12,
+  "stable": false,
+  "broken_at_ps": 0.62,
+  "max_bond_change": 0.94703576488366,
+  "min_dist": 0.9391683342114185,
+  "mean_temp": 438.29050400452405,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 19.63857412338257
+}
