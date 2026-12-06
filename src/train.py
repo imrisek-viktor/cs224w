@@ -1,12 +1,26 @@
-"""SchNet-style force field with optional long-range channel (cutoff / dense / gated).
+"""Train a SchNet-style force field on one MD22 molecule.
 
-Plain PyTorch (no PyG) so it runs anywhere; the layer mirrors eq. (1)-(3) of the proposal.
+The model predicts the total energy E; forces are F_i = -dE/dr_i (autograd). Each interaction layer adds
+a short-range sum over atoms closer than rc and, depending on --mode, a second "extra-edge" channel:
 
   cutoff : h_i += sum_{d<rc} phi(h_j, rbf(d)) fc(d)
-  dense  : ... + sum_{rc<=d<rl} phi~(h_j, rbf(d)) w(d)           (g_ij = 1)
-  gated  : ... + sum_{rc<=d<rl} g_ij phi~(h_j, rbf(d)) w(d),  g_ij = sigmoid(MLP(h_i+h_j, h_i*h_j, rbf(d)))
-           with g computed once from embeddings after a first short-range-only layer,
-           and loss += lambda * mean(g) (lambda linearly ramped).
+  dense  : ... + sum_{rc<=d<rl} phi~(h_j, rbf~(d)) w(d)              every pair in [rc, rl)
+  gated  : ... + sum_{rc<=d<rl} g_ij phi~(h_j, rbf~(d)) w(d)         g_ij = sigmoid(MLP(h_i+h_j, h_i*h_j, rbf~(d))),
+           computed once from the layer-0 output; loss += lambda * mean(g), lambda ramped linearly
+  pairs  : ... + sum_{j in S(i), d<rl} phi~(h_j, rbf~(d)) fc(d, rl)  a fixed list S of atom pairs (--pairs)
+
+Layer 0 is always short-range only, and the extra channel's output starts at zero, so every mode starts
+as the plain cutoff model. Plain PyTorch (no PyG); the whole file is self-contained because
+colab/make_notebook.py embeds it in a notebook.
+
+Splits: a fixed random permutation (--ntrain/--nval/--ntest; leaks between sets, see WRITEUP.md 1.1) or
+a blocked split file from src/make_split.py (--split). LR schedules: plateau, cosine or wsd.
+
+Outputs in --out: args.json (arguments), log.csv (one row per epoch), best.pt (best-validation weights),
+last.pt (full state for --resume), stable_ep<N>.pt (--save_at), test.json (test metrics of best.pt).
+
+usage: ./.venv/bin/python src/train.py --data data/md22_AT-AT-CG-CG.npz --mode cutoff --rc 5 \
+          --ntrain 2000 --nval 500 --ntest 2000 --sched cosine --max_epochs 300 --device mps --out runs/x
 """
 import argparse
 import csv
@@ -21,7 +35,12 @@ import torch
 import torch.nn as nn
 
 
+# ---------------------------------------------------------------- model
+# Attribute names below are checkpoint keys (best.pt / last.pt): renaming one breaks every saved run.
+
 class RBF(nn.Module):
+    """Expansion of distances in n Gaussians with centres evenly spaced on [rmin, rmax]."""
+
     def __init__(self, rmax, n=50, rmin=0.0):
         super().__init__()
         self.register_buffer("mu", torch.linspace(rmin, rmax, n))
@@ -32,6 +51,7 @@ class RBF(nn.Module):
 
 
 def cosine_cutoff(d, rc):
+    """Smooth envelope: 1 at d = 0, falling to 0 at d = rc (and 0 beyond)."""
     return 0.5 * (torch.cos(math.pi * d / rc) + 1.0) * (d < rc)
 
 
@@ -56,6 +76,9 @@ class CFConv(nn.Module):
 
 
 class Interaction(nn.Module):
+    """One message-passing layer: short-range messages plus (optionally) the extra-edge channel, then a
+    residual atom-wise update. Edge tuples are (src, dst, rbf, weight)."""
+
     def __init__(self, F, nrbf, long_range):
         super().__init__()
         self.short = CFConv(F, nrbf)
@@ -78,6 +101,9 @@ class Interaction(nn.Module):
 
 
 class Model(nn.Module):
+    """Energy model. `pairs` (pairs mode) is an (n_atoms, n_atoms) bool mask of the extra edges.
+    e_scale / e_shift map the summed atomic outputs to kcal/mol; norms are set by set_norms()."""
+
     def __init__(self, mode, rc, rl, F=64, L=3, nrbf=50, e_shift=0.0, e_scale=1.0, pairs=None):
         super().__init__()
         self.mode, self.rc, self.rl = mode, rc, rl
@@ -121,6 +147,8 @@ class Model(nn.Module):
         return self.norms
 
     def forward(self, z, pos, src, dst, batch, nmol):
+        """Energies of nmol molecules. pos: (nmol * n_atoms, 3); src/dst: all ordered atom pairs within each
+        molecule (make_pairs); batch: molecule index per atom. Returns (E, gates or None, edge counts)."""
         d = (pos[src] - pos[dst]).norm(dim=-1)
         s = d < self.rc
         ss, sd, sdist = src[s], dst[s], d[s]
@@ -154,7 +182,11 @@ class Model(nn.Module):
         return E, gates, stats
 
 
+# ---------------------------------------------------------------- batching and evaluation
+
 def make_pairs(n, bsz, device):
+    """All ordered pairs i != j inside each of bsz molecules of n atoms (flattened atom indices), and the
+    molecule index of every atom. The model filters them by distance."""
     i, j = torch.meshgrid(torch.arange(n), torch.arange(n), indexing="ij")
     m = i != j
     i, j = i[m], j[m]
@@ -166,6 +198,8 @@ def make_pairs(n, bsz, device):
 
 
 def run_batch(model, z, R, idx, device, pair_cache, need_graph):
+    """Energies and forces for the frames idx of R. need_graph=True keeps the graph for a backward pass
+    through the forces (training). pair_cache memoises make_pairs per batch size."""
     bsz, n = len(idx), R.shape[1]
     if bsz not in pair_cache:
         pair_cache[bsz] = make_pairs(n, bsz, device)
@@ -178,6 +212,7 @@ def run_batch(model, z, R, idx, device, pair_cache, need_graph):
 
 
 def evaluate(model, z, R, Fref, Eref, idxs, device, bs, pair_cache):
+    """Energy MAE per molecule and force MAE per component over frames idxs (plus gate statistics)."""
     model.eval()
     eae, fae, nf, gsum, gcnt, gfrac = 0.0, 0.0, 0, 0.0, 0, {}
     for b in range(0, len(idxs), bs):
@@ -199,6 +234,8 @@ def evaluate(model, z, R, Fref, Eref, idxs, device, bs, pair_cache):
             out[f"gate_frac>{t}"] = c / gcnt
     return out
 
+
+# ---------------------------------------------------------------- setup helpers (also used by other scripts)
 
 SPLIT_SEED = 1234  # the random split is the same for every run, seed and mode
 
@@ -265,6 +302,8 @@ def wsd_lr(ep, lr, lr_min, max_epochs, decay_epochs):
         return lr
     return lr + (lr_min - lr) * (ep - start + 1) / decay_epochs
 
+
+# ---------------------------------------------------------------- training
 
 def parse_args(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
