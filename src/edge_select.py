@@ -35,8 +35,11 @@ def load_model(run, D, tr):
     return T.load_trained(run, D, tr)
 
 
-def influence(m, z, R):
-    """Mean symmetrized ||dF_i/dr_j|| over configurations R (k, n, 3)."""
+def influence_matrices(m, z, R):
+    """Yield I[i, j] = ||dF_i/dr_j||_F (n x n, not symmetrized) for each configuration in R (k, n, 3).
+
+    dF_i/dr_j is the 3x3 block (i, j) of the force Jacobian, i.e. minus the energy Hessian; computed
+    on the CPU with autograd (about 1-3 s per configuration for ~100 atoms)."""
     n = len(z)
     src, dst, batch = T.make_pairs(n, 1, "cpu")
 
@@ -45,11 +48,17 @@ def influence(m, z, R):
         E, _, _ = m(z, x, src, dst, batch, 1)
         return -torch.autograd.grad(E.sum(), x, create_graph=True)[0].reshape(-1)
 
-    acc = np.zeros((n, n))
     for r in R:
         x = torch.tensor(r).reshape(-1).requires_grad_(True)
-        H = torch.autograd.functional.jacobian(forces, x, vectorize=True).detach().numpy()
-        acc += np.linalg.norm(H.reshape(n, 3, n, 3).transpose(0, 2, 1, 3), axis=(2, 3))
+        H = torch.autograd.functional.jacobian(forces, x, vectorize=True).detach().numpy()  # (3n, 3n)
+        yield np.linalg.norm(H.reshape(n, 3, n, 3).transpose(0, 2, 1, 3), axis=(2, 3))
+
+
+def influence(m, z, R):
+    """Mean symmetrized ||dF_i/dr_j|| over configurations R (k, n, 3)."""
+    acc = np.zeros((len(z), len(z)))
+    for I in influence_matrices(m, z, R):
+        acc += I
     acc /= len(R)
     return (acc + acc.T) / 2
 
