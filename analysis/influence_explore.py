@@ -3,15 +3,16 @@
 (within vs between bases), how concentrated it is in the 3-5 Å shell a 3 Å graph lacks, how it ranks
 against plain distance, and how stable the ranking is across configurations (WRITEUP.md 6.2).
 
-usage: ./.venv/bin/python src/influence_explore.py   (run from the project root; CPU, ~1 min)
+usage: ./.venv/bin/python analysis/influence_explore.py   (run from the project root; CPU, ~1 min)
 """
 import sys
+from pathlib import Path
 import time
 
 import numpy as np
 import torch
 
-sys.path.insert(0, "src")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # train.py and friends
 import train as T  # noqa: E402
 from edge_select import influence_matrices  # noqa: E402
 

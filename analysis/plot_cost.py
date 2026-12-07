@@ -4,7 +4,7 @@ Cost = seconds per training epoch (2000 configs, batch 16) measured one run at a
 GPU (MPS), 3 epochs each (the sweep's own epoch times are contaminated by jobs sharing the machine).
 Error = test force MAE after the full 800-epoch WSD schedule.
 
-usage: ./.venv/bin/python src/plot_cost.py
+usage: ./.venv/bin/python analysis/plot_cost.py
 """
 import json
 from pathlib import Path

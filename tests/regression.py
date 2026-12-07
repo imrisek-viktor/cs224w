@@ -34,10 +34,10 @@ PY = str(ROOT / ".venv/bin/python")
 P = dict(
     train="src/train.py", transfer="src/transfer.py", edge_select="src/edge_select.py",
     prep="src/prep_md22.py", fragments="src/fragments.py", make_split="src/make_split.py",
-    blocked_split="src/blocked_split.py", summarize="src/summarize.py",
-    summarize_transfer="src/summarize_transfer.py", plot_atat="src/plot_atat_curves.py",
-    plot_edges="src/plot_edges.py", plot_cost="src/plot_cost.py", split_check="src/split_check.py",
-    zeroshot="src/zeroshot.py", influence="src/influence_explore.py",
+    blocked_split="src/blocked_split.py", summarize="analysis/summarize.py",
+    summarize_transfer="analysis/summarize_transfer.py", plot_atat="analysis/plot_atat_curves.py",
+    plot_edges="analysis/plot_edges.py", plot_cost="analysis/plot_cost.py", split_check="analysis/split_check.py",
+    zeroshot="analysis/zeroshot.py", influence="analysis/influence_explore.py",
     q_atat="runs/edges_atat.py", q_atcg="runs/edges_atcg.py", q_blocked="runs/edges_blocked.py",
     q_transfer="runs/transfer_sweep.py", notebook="colab/make_notebook.py",
 )

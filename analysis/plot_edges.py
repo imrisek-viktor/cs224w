@@ -1,6 +1,6 @@
 """Validation force MAE vs epoch for the edge-budget sweep.
 
-usage: ./.venv/bin/python src/plot_edges.py [runs/edges_atat]  -> <root>/val_curves.png
+usage: ./.venv/bin/python analysis/plot_edges.py [runs/edges_atat]  -> <root>/val_curves.png
 Grey dashed = plain cutoff graphs (light 3 Å -> dark 5 Å); colours = edge-selection method on top of
 the 3 Å graph; line style = extra edges per atom (k). Seed 1 drawn fainter.
 """

@@ -1,6 +1,6 @@
 """Validation force MAE vs epoch for every AT-AT run (runs/h1 and runs/h2).
 
-usage: ./.venv/bin/python src/plot_atat_curves.py   -> runs/atat_val_curves.png
+usage: ./.venv/bin/python analysis/plot_atat_curves.py   -> runs/atat_val_curves.png
 Colour = receptive-field setting, line style = model type (cutoff solid, dense dashed, gated dotted).
 """
 import csv

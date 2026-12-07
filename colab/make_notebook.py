@@ -1,4 +1,4 @@
-"""Build colab/atcg2_colab.ipynb with the *current* src/train.py and src/summarize.py embedded.
+"""Build colab/atcg2_colab.ipynb with the *current* src/train.py and analysis/summarize.py embedded.
 
 Re-run after editing train.py so the notebook never drifts from the local code:
     ./.venv/bin/python colab/make_notebook.py
@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 train_src = (ROOT / "src/train.py").read_text()
-summ_src = (ROOT / "src/summarize.py").read_text()
+summ_src = (ROOT / "analysis/summarize.py").read_text()
 
 
 def md(s):
@@ -125,7 +125,7 @@ from IPython.display import Image; Image(f'{OUT}/val_curves.png')
 """),
     md("""
 Copy `MyDrive/cs224w/runs/atcg2/` back into the project's `runs/` folder to analyse it locally
-(`./.venv/bin/python src/summarize.py runs/atcg2`). The old `runs/atcg1` dense/gated checkpoints use the
+(`./.venv/bin/python analysis/summarize.py runs/atcg2`). The old `runs/atcg1` dense/gated checkpoints use the
 previous radial basis and will not load into the fixed model.
 """),
 ]

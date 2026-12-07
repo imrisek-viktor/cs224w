@@ -4,7 +4,7 @@ The trajectory is cut into B contiguous blocks. Whole blocks go to train / val /
 spread over the run (test = every 5th block starting at block 2, val = blocks 4 and 14), so all three
 sets cover early and late parts of the trajectory. Frames within G frames of a block of a different set
 are dropped (on both sides), so no val/test frame is within 2G steps of a training frame (forces decorrelate within ~5
-frames, see src/split_check.py). The training set is then subsampled uniformly to `ntrain` frames and the
+frames, see analysis/split_check.py). The training set is then subsampled uniformly to `ntrain` frames and the
 validation set to `nval`. Every test frame is kept.
 
 usage: ./.venv/bin/python src/make_split.py data/md22_AT-AT.npz --ntrain 3000 --nval 500

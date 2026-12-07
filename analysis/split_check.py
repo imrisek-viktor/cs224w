@@ -3,13 +3,14 @@
 Prints, per dataset: distance (in trajectory frames) from each test frame to its nearest training
 frame, and how fast forces decorrelate / atoms move with frame lag.
 
-usage: ./.venv/bin/python src/split_check.py
+usage: ./.venv/bin/python analysis/split_check.py
 """
 import sys
+from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, "src")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # train.py and friends
 from train import random_split  # noqa: E402
 
 LAGS = [1, 2, 5, 10, 20, 50]

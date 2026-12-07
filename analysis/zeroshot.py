@@ -4,14 +4,15 @@ errors by distance to the nearest C/G atom, and the distances between base centr
 
 Uses the random split of the original runs (AT-AT-CG-CG test frames = the atcg1 test set).
 
-usage: ./.venv/bin/python src/zeroshot.py   (run from the project root; uses MPS)
+usage: ./.venv/bin/python analysis/zeroshot.py   (run from the project root; uses MPS)
 """
 import sys
+from pathlib import Path
 
 import numpy as np
 import torch
 
-sys.path.insert(0, "src")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))  # train.py and friends
 import train as T  # noqa: E402
 from fragments import base_labels, base_of_fragment  # noqa: E402
 

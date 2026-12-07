@@ -7,7 +7,7 @@ Prints (markdown):
   4. training steps for fine-tuning to reach the scratch N=2000 best validation error
 Writes runs/transfer/transfer_curves.png (test error vs N, log x; zero-shot and long references marked).
 
-usage: ./.venv/bin/python src/summarize_transfer.py
+usage: ./.venv/bin/python analysis/summarize_transfer.py
 """
 import csv
 import json
