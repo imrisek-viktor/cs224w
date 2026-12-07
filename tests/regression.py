@@ -38,8 +38,8 @@ P = dict(
     summarize_transfer="analysis/summarize_transfer.py", plot_atat="analysis/plot_atat_curves.py",
     plot_edges="analysis/plot_edges.py", plot_cost="analysis/plot_cost.py", split_check="analysis/split_check.py",
     zeroshot="analysis/zeroshot.py", influence="analysis/influence_explore.py",
-    q_atat="runs/edges_atat.py", q_atcg="runs/edges_atcg.py", q_blocked="runs/edges_blocked.py",
-    q_transfer="runs/transfer_sweep.py", notebook="colab/make_notebook.py",
+    q_atat="experiments/edges_atat.py", q_atcg="experiments/edges_atcg.py", q_blocked="experiments/edges_blocked.py",
+    q_transfer="experiments/transfer_sweep.py", notebook="colab/make_notebook.py",
 )
 TIME_KEYS = {"time_h", "epoch_s", "time_s"}
 TINY = ["--ntrain", "32", "--nval", "16", "--ntest", "16", "--device", "cpu", "--threads", "1",

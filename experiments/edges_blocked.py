@@ -13,7 +13,7 @@ AT-AT-CG-CG: cutoff 3/4/5/6 Å, 800 epochs WSD (decay 150); teacher rc6, no stud
              teacher / nearest at k = 4, 8; random at k = 4; plus all.
 
 Each job has a fixed device. Re-running skips finished jobs and does not duplicate jobs already running.
-usage: nohup caffeinate -i ./.venv/bin/python runs/edges_blocked.py >> runs/edges_blocked/queue.log 2>&1 &
+usage: nohup caffeinate -i ./.venv/bin/python experiments/edges_blocked.py >> runs/edges_blocked/queue.log 2>&1 &
 """
 import subprocess
 import sys

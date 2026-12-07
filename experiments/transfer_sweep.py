@@ -7,7 +7,7 @@ resumes the sweep; an interrupted job restarts from step 0. Per-job stdout in ru
 Order: zero-shot -> long N=2000 reference runs (50k steps) -> seed 0 -> seed 1 -> seed 2 -> frozen seed 0,
 so a partial night still gives a complete seed-0 curve.
 
-usage: ./.venv/bin/python runs/transfer_sweep.py
+usage: ./.venv/bin/python experiments/transfer_sweep.py
 """
 import multiprocessing as mp
 import os
@@ -15,6 +15,7 @@ import subprocess
 import time
 from pathlib import Path
 
+ROOT = Path(__file__).resolve().parents[1]
 OUT = Path("runs/transfer")
 STEPS = {25: 2500, 50: 3000, 100: 4000, 250: 6000, 500: 8000, 1000: 12000, 2000: 20000}
 WORKERS = [("mps", 2), ("mps", 2), ("mps", 2), ("cpu", 4)]
@@ -54,6 +55,7 @@ def worker(wid, q, parent):
 
 
 if __name__ == "__main__":
+    os.chdir(ROOT)  # job paths are relative to the repo root
     OUT.mkdir(parents=True, exist_ok=True)
     q = mp.Queue()
     for j in jobs():

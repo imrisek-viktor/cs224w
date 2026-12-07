@@ -9,7 +9,7 @@ All runs: 3 layers, 2000 train configs (same random split as atcg1), WSD schedul
 Each job has a fixed device: expensive graphs on MPS, cheap ones on the CPU.
 Re-running skips finished runs and resumes unfinished ones.
 
-usage: nohup caffeinate -i ./.venv/bin/python runs/edges_atcg.py >> runs/edges_atcg/queue.log 2>&1 &
+usage: nohup caffeinate -i ./.venv/bin/python experiments/edges_atcg.py >> runs/edges_atcg/queue.log 2>&1 &
 """
 import subprocess
 import sys

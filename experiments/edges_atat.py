@@ -12,7 +12,7 @@ Phase 1 = seed 0, k = 2 and 4 (11 runs). Set ALL = True for seed 1 and k = 1 as 
 A small job queue: MPS_WORKERS jobs on the GPU and CPU_WORKERS jobs on the CPU at a time.
 Re-running this script skips finished runs and resumes unfinished ones (--resume).
 
-usage: nohup caffeinate -i ./.venv/bin/python runs/edges_atat.py > runs/edges_atat/queue.log 2>&1 &
+usage: nohup caffeinate -i ./.venv/bin/python experiments/edges_atat.py > runs/edges_atat/queue.log 2>&1 &
 """
 import subprocess
 import sys
