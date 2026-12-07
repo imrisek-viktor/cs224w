@@ -52,7 +52,7 @@ kcal/mol/Å unless stated otherwise. Lower is better.
 
 ### 1.1 Data split: the leak and the proposed fix
 
-**The leak** (`src/split_check.py`). Every frame comes from one MD trajectory, and the random split
+**The leak** (`analysis/split_check.py`). Every frame comes from one MD trajectory, and the random split
 interleaves train, validation and test along it.
 
 | dataset | frames | test → nearest training frame (median) | test frames adjacent to a training frame | max distance |
@@ -87,7 +87,7 @@ a third of test frames have a near-duplicate in training: forces 92% correlated,
 - AT-AT-CG-CG: 2000 train of 6,508, 500 val, 1630 test.
 
 A full rerun of the edge-budget sweep on this split, with teachers retrained on it, is in progress
-(`runs/edges_blocked.py`, results in `runs/edges_blocked/`). It also includes an "all pairs" control.
+(`experiments/edges_blocked.py`, results in `runs/edges_blocked/`). It also includes an "all pairs" control.
 
 **Design (as proposed): blocked, with gaps.**
 1. Cut the trajectory into B ≈ 20 contiguous blocks of equal length (AT-AT: ~1000 frames each).
@@ -270,7 +270,7 @@ Influence of atom j on atom i in a trained model: I_ij = ‖∂F_i/∂r_j‖ (3�
 This is the force-field version of the sensitivity Jacobian used in over-squashing analyses
 (Topping et al.). Computed by autograd, ~1–3 s per configuration on CPU.
 
-Exploration on the 5 Å AT-AT-CG-CG model (30 test configurations, `src/influence_explore.py`):
+Exploration on the 5 Å AT-AT-CG-CG model (30 test configurations, `analysis/influence_explore.py`):
 - Influence decays steeply: mean 98 at 2–3 Å, 17 at 3–4 Å, 5.7 at 4–5 Å, 1.8 at 5–6 Å, 0.03 at 8–12 Å.
 - In the 3–5 Å shell (edges a 3 Å graph lacks) it is moderately concentrated: the top 25% of pairs
   carry 62% of the influence.
@@ -302,7 +302,7 @@ The gap picks edges between bases far more than raw influence does. Within-base 
 3 Å model already routes through short paths; the influence it fails to carry is between bases.
 That's the over-squashing picture: the bottleneck is the few edges connecting the bases.
 
-### 6.4 Model and sweep (`--mode pairs` in `src/train.py`, `runs/edges_atat.py`)
+### 6.4 Model and sweep (`--mode pairs` in `src/train.py`, `experiments/edges_atat.py`)
 
 - **Model:** a 3 Å cutoff model plus a fixed list of extra atom pairs, in layers ≥ 1. They go through a
   separate filter with its own 0–7 Å distance basis, a cosine cutoff at 7 Å, and a zero-initialized
@@ -356,7 +356,7 @@ Validation curves: `runs/edges_atat/val_curves.png`.
   share 70% of their edges at k = 4.
 - The k = 2 teacher result (as bad as random) contradicts k = 4, so seed noise may be large.
 
-### 6.5 Scaling up: AT-AT-CG-CG (118 atoms) edge-budget sweep (`runs/edges_atcg.py`, Nov 11)
+### 6.5 Scaling up: AT-AT-CG-CG (118 atoms) edge-budget sweep (`experiments/edges_atcg.py`, Nov 11)
 
 - **Edge lists** (`data/edges/AT-AT-CG-CG/`): teacher `runs/atcg1/cutoff_rc6` (300 epochs, cosine), no
   student (the gap was dropped after AT-AT), influence averaged over 100 training configurations.
