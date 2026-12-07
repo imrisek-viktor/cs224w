@@ -12,18 +12,20 @@ AT-AT:       cutoff 3/4/5 Å, 1200 epochs WSD (decay 200); teacher rc5, student 
 AT-AT-CG-CG: cutoff 3/4/5/6 Å, 800 epochs WSD (decay 150); teacher rc6, no student, pool 3-6 Å;
              teacher / nearest at k = 4, 8; random at k = 4; plus all.
 
-Each job has a fixed device. Re-running skips finished jobs and does not duplicate jobs already running.
-usage: nohup caffeinate -i ./.venv/bin/python runs/edges_blocked.py >> runs/edges_blocked/queue.log 2>&1 &
+Runs on experiments/jobqueue.py; edge selection is a queue hook. Each job has a fixed device (3 slots each on
+MPS and CPU). Re-running skips finished jobs and does not duplicate jobs already running.
+
+usage: nohup caffeinate -i ./.venv/bin/python experiments/edges_blocked.py >> runs/edges_blocked/queue.log 2>&1 &
 """
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).parent))
+from jobqueue import ROOT, Job, run  # noqa: E402
+
 OUT = ROOT / "runs/edges_blocked"
-CAP = {"mps": 3, "cpu": 3}
-THREADS = {"mps": "2", "cpu": "4"}
 
 MOL = {
     "atat": dict(data="data/md22_AT-AT.npz", split="data/md22_AT-AT_split.npz", epochs=1200, decay=200,
@@ -46,14 +48,14 @@ def edges(m):
 
 
 def cutoff(m, rc, dev):
-    return dict(name=f"{m}/cutoff_rc{rc}", dev=dev, args=common(m) + ["--mode", "cutoff", "--rc", str(rc)], needs=None)
+    return Job(f"{m}/cutoff_rc{rc}", common(m) + ["--mode", "cutoff", "--rc", str(rc)], dev)
 
 
 def pairs(m, meth, k, dev):
+    """3 Å graph + the selected extra edges; meth "all" = every candidate pair."""
     f = edges(m) / (f"pairs_{meth}_k{k}.npy" if meth != "all" else "pairs_all.npy")
     name = f"{m}/{meth}_k{k}" if meth != "all" else f"{m}/all"
-    return dict(name=name, dev=dev, needs=f,
-                args=common(m) + ["--mode", "pairs", "--rc", "3", "--rl", "7", "--pairs", str(f)])
+    return Job(name, common(m) + ["--mode", "pairs", "--rc", "3", "--rl", "7", "--pairs", str(f)], dev, needs=f)
 
 
 jobs = [  # teachers / students first; priority order within each device
@@ -72,22 +74,11 @@ def done(name):
     return (OUT / name / "test.json").exists()
 
 
-def external():
-    """Jobs of this sweep already running in other processes (e.g. from an earlier queue)."""
-    ps = subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout.splitlines()
-    found = {}
-    for line in ps:
-        if "src/train.py" in line:
-            for j in jobs:
-                if line.rstrip().endswith(str(OUT / j["name"])):
-                    found[j["name"]] = j["dev"]
-    return found
-
-
 selecting = {}  # molecule -> Popen of edge_select
 
 
 def maybe_select(m):
+    """Start edge selection for molecule m once its teacher (and student) have finished."""
     c = MOL[m]
     if (edges(m) / "pairs_all.npy").exists() or m in selecting:
         return
@@ -103,39 +94,19 @@ def maybe_select(m):
     print(time.strftime("%H:%M"), "edge selection started for", m, flush=True)
 
 
-OUT.mkdir(parents=True, exist_ok=True)
-pending = [j for j in jobs if not done(j["name"])]
-running = {}  # name -> (Popen, dev)
-print(time.strftime("%H:%M"), f"{len(pending)} of {len(jobs)} jobs to run", flush=True)
-while pending or running or selecting:
-    for name, (p, dev) in list(running.items()):
-        if p.poll() is not None:
-            print(time.strftime("%H:%M"), "finished", name, "exit", p.returncode, flush=True)
-            del running[name]
+def select_edges(pending):
+    """Queue hook: reap finished edge selections (on failure drop the jobs that need its edges), start new ones."""
     for m, p in list(selecting.items()):
         if p.poll() is not None:
             print(time.strftime("%H:%M"), "edge selection finished for", m, "exit", p.returncode, flush=True)
             del selecting[m]
             if p.returncode != 0:
                 print("edge selection failed; see", OUT / m / "edge_select.log", flush=True)
-                pending = [j for j in pending if not (j["needs"] and str(j["needs"]).startswith(str(edges(m))))]
+                pending[:] = [j for j in pending if not (j.needs and str(j.needs).startswith(str(edges(m))))]
     for m in MOL:
         maybe_select(m)
-    ext = {n: d for n, d in external().items() if n not in running}
-    busy = list(ext.values()) + [d for _, d in running.values()]
-    pending = [j for j in pending if not done(j["name"])]
-    for j in list(pending):
-        if j["name"] in ext or busy.count(j["dev"]) >= CAP[j["dev"]]:
-            continue
-        if j["needs"] is not None and not j["needs"].exists():
-            continue
-        pending.remove(j)
-        busy.append(j["dev"])
-        (OUT / j["name"]).mkdir(parents=True, exist_ok=True)
-        p = subprocess.Popen([sys.executable, "src/train.py", *j["args"], "--device", j["dev"],
-                              "--threads", THREADS[j["dev"]], "--out", str(OUT / j["name"])],
-                             stdout=open(OUT / f"{j['name']}.out", "a"), stderr=subprocess.STDOUT, cwd=ROOT)
-        running[j["name"]] = (p, j["dev"])
-        print(time.strftime("%H:%M"), "started", j["name"], "on", j["dev"], "pid", p.pid, flush=True)
-    time.sleep(30)
-print(time.strftime("%H:%M"), "all done", flush=True)
+    return len(selecting)
+
+
+if __name__ == "__main__":
+    run(jobs, OUT, caps={"mps": 3, "cpu": 3}, threads={"mps": "2", "cpu": "4"}, hook=select_edges)

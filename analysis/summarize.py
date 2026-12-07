@@ -1,6 +1,6 @@
 """Summarize a run directory: table of best/test metrics + validation force-MAE curves.
 
-usage: python src/summarize.py runs/h1
+usage: ./.venv/bin/python analysis/summarize.py runs/h1
 """
 import csv
 import json
