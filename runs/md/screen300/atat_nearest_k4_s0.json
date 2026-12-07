@@ -1,0 +1,14 @@
+{
+  "run": "runs/edges_blocked/atat/nearest_k4",
+  "mode": "langevin",
+  "T": 300.0,
+  "ps_done": 0.7000000000000001,
+  "stable": false,
+  "broken_at_ps": 0.2,
+  "max_bond_change": 287.7517257100598,
+  "min_dist": 0.18540117716664178,
+  "mean_temp": 48613.16611517631,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 1.3153270312717982
+}

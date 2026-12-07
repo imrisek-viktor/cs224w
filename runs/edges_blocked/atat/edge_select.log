@@ -1,0 +1,9 @@
+influence on 100 configs: 176 s
+60 atoms, 285 candidate pairs (3.0-5.0 Å median distance)
+method   budget  pairs  mean dist  inter-base  overlap w/ nearest  teacher-influence covered
+teacher       4    120     3.64 Å         34%                 72%                        76%
+nearest       4    120     3.46 Å         32%                100%                        64%
+random        4    120     4.04 Å         38%                 42%                        41%
+gap           4    120     3.92 Å         53%                 53%                        43%
+all         9.5    285  (pairs_all.npy)
+wrote /Users/viktorimrisek/Desktop/CS224W/project/runs/edges_blocked/atat/edges

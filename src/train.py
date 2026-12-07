@@ -8,6 +8,7 @@ a short-range sum over atoms closer than rc and, depending on --mode, a second "
   gated  : ... + sum_{rc<=d<rl} g_ij phi~(h_j, rbf~(d)) w(d)         g_ij = sigmoid(MLP(h_i+h_j, h_i*h_j, rbf~(d))),
            computed once from the layer-0 output; loss += lambda * mean(g), lambda ramped linearly
   pairs  : ... + sum_{j in S(i), d<rl} phi~(h_j, rbf~(d)) fc(d, rl)  a fixed list S of atom pairs (--pairs)
+Any mode can add --global_node: every layer after the first also adds an MLP of the molecule's mean atom state (zero at init).
 
 Layer 0 is always short-range only, and the extra channel's output starts at zero, so every mode starts
 as the plain cutoff model. Plain PyTorch (no PyG); the whole file is self-contained because
@@ -79,15 +80,19 @@ class Interaction(nn.Module):
     """One message-passing layer: short-range messages plus (optionally) the extra-edge channel, then a
     residual atom-wise update. Edge tuples are (src, dst, rbf, weight)."""
 
-    def __init__(self, F, nrbf, long_range):
+    def __init__(self, F, nrbf, long_range, global_node=False):
         super().__init__()
         self.short = CFConv(F, nrbf)
         self.long = CFConv(F, nrbf) if long_range else None
         if long_range:  # long channel starts switched off: at init the model *is* the cutoff model
             nn.init.zeros_(self.long.filt[-1].weight); nn.init.zeros_(self.long.filt[-1].bias)
+        # global node: every atom receives an MLP of the molecule's mean atom state (also starts switched off)
+        self.glob = nn.Sequential(nn.Linear(F, F), nn.Softplus(), nn.Linear(F, F)) if global_node else None
+        if global_node:
+            nn.init.zeros_(self.glob[-1].weight); nn.init.zeros_(self.glob[-1].bias)
         self.out = nn.Sequential(nn.Linear(F, F), nn.Softplus(), nn.Linear(F, F))
 
-    def forward(self, h, se, le, norms):
+    def forward(self, h, se, le, norms, batch=None, nmol=None):
         # sums are divided by fixed average neighbour counts (like avg_num_neighbors in NequIP/MACE);
         # without this, ~40 long-range neighbours per atom swamp the update and training stalls.
         # The long norm is the *dense* count, so a gate g_ij < 1 really shrinks the edge's contribution.
@@ -97,6 +102,10 @@ class Interaction(nn.Module):
             lsrc, ldst, lrbf, lw = le
             lagg = torch.zeros_like(h).index_add_(0, ldst, self.long.message(h, lsrc, lrbf) * lw[:, None])
             agg = agg + lagg / norms[1]
+        if self.glob is not None:
+            tot = torch.zeros(nmol, h.shape[1], device=h.device, dtype=h.dtype).index_add_(0, batch, h)
+            cnt = torch.zeros(nmol, device=h.device, dtype=h.dtype).index_add_(0, batch, torch.ones_like(h[:, 0]))
+            agg = agg + self.glob(tot / cnt[:, None])[batch]
         return h + self.out(agg)
 
 
@@ -104,7 +113,7 @@ class Model(nn.Module):
     """Energy model. `pairs` (pairs mode) is an (n_atoms, n_atoms) bool mask of the extra edges.
     e_scale / e_shift map the summed atomic outputs to kcal/mol; norms are set by set_norms()."""
 
-    def __init__(self, mode, rc, rl, F=64, L=3, nrbf=50, e_shift=0.0, e_scale=1.0, pairs=None):
+    def __init__(self, mode, rc, rl, F=64, L=3, nrbf=50, e_shift=0.0, e_scale=1.0, pairs=None, global_node=False):
         super().__init__()
         self.mode, self.rc, self.rl = mode, rc, rl
         self.emb = nn.Embedding(20, F)
@@ -123,7 +132,8 @@ class Model(nn.Module):
             self.lrbf = RBF(rl, nrbf, rmin=rc) if mode != "cutoff" else None
         # layer 0 is always short-range only (gate reads its output); later layers get the long channel
         self.layers = nn.ModuleList(
-            [Interaction(F, nrbf, long_range=(mode != "cutoff" and l > 0)) for l in range(L)])
+            [Interaction(F, nrbf, long_range=(mode != "cutoff" and l > 0), global_node=global_node and l > 0)
+             for l in range(L)])
         self.readout = nn.Sequential(nn.Linear(F, F // 2), nn.Softplus(), nn.Linear(F // 2, 1))
         # zero-init the last readout layer: initial E ~ 0 (targets are centered). Otherwise the
         # initial energy error (~700 kcal/mol) dominates the gradient and force learning stalls.
@@ -174,7 +184,7 @@ class Model(nn.Module):
                     gates = g
                     lw = lw * g
                 le = (ls, ld, lrbf, lw)
-            h = layer(h, se, le if k > 0 else None, self.norms)
+            h = layer(h, se, le if k > 0 else None, self.norms, batch, nmol)
         e_atom = self.readout(h).squeeze(-1)
         E = torch.zeros(nmol, device=h.device, dtype=h.dtype).index_add_(0, batch, e_atom)
         E = E * self.e_scale + self.e_shift
@@ -266,11 +276,12 @@ def load_pairmask(pairs_file, n_atoms):
     return mask
 
 
-def build_model(mode, rc, rl, F, L, D, tr, pairs=None, device="cpu"):
+def build_model(mode, rc, rl, F, L, D, tr, pairs=None, global_node=False, device="cpu"):
     """A fresh Model whose energy scale and neighbour normalisation come from the training frames `tr` of
     dataset D. A checkpoint is only valid with the same D / tr as its training run."""
     e_scale = float(np.sqrt((D["F"][tr] ** 2).mean()))
-    model = Model(mode, rc, rl, F, L, e_shift=0.0, e_scale=e_scale, pairs=pairs).to(device)
+    model = Model(mode, rc, rl, F, L, e_shift=0.0, e_scale=e_scale, pairs=pairs,
+                  global_node=global_node).to(device)
     model.set_norms(torch.tensor(D["R"][tr[:200]]))
     return model
 
@@ -279,7 +290,8 @@ def load_trained(run, D, tr, device="cpu", ckpt="best.pt"):
     """Rebuild a trained model from its run directory (args.json + checkpoint), in eval mode."""
     a = json.load(open(Path(run) / "args.json"))
     pairs = load_pairmask(a["pairs"], len(D["z"])) if a["mode"] == "pairs" else None
-    model = build_model(a["mode"], a["rc"], a["rl"], a["F"], a["L"], D, tr, pairs=pairs, device=device)
+    model = build_model(a["mode"], a["rc"], a["rl"], a["F"], a["L"], D, tr, pairs=pairs,
+                        global_node=a.get("global_node", False), device=device)
     model.load_state_dict(torch.load(Path(run) / ckpt, map_location=device))
     return model.eval()
 
@@ -318,6 +330,8 @@ def parse_args(argv=None):
     g.add_argument("--pairs", default=None,
                    help="pairs mode: .npy of (K, 2) atom-index pairs added as extra edges (with --rl as their cutoff)")
     g.add_argument("--rc", type=float, default=5.0, help="short-range cutoff (Å)")
+    g.add_argument("--global_node", action="store_true",
+                   help="layers >= 2 also get an MLP of the molecule's mean atom state (a global/virtual node)")
     g.add_argument("--rl", type=float, default=20.0, help="long-range / extra-edge cutoff (Å)")
     g.add_argument("--F", type=int, default=64, help="feature width")
     g.add_argument("--L", type=int, default=3, help="interaction layers")
@@ -427,7 +441,7 @@ def main():
     if a.mode == "pairs":
         pairmask = load_pairmask(a.pairs, len(D["z"]))
         print(f"extra edges: {pairmask.sum() // 2} pairs from {a.pairs}", flush=True)
-    model = build_model(a.mode, a.rc, a.rl, a.F, a.L, D, tr, pairs=pairmask, device=dev)
+    model = build_model(a.mode, a.rc, a.rl, a.F, a.L, D, tr, pairs=pairmask, global_node=a.global_node, device=dev)
     norms = model.norms
     print(f"avg neighbours/atom: short={norms[0]:.1f} long={norms[1]:.1f}", flush=True)
     opt = torch.optim.Adam(model.parameters(), lr=a.lr)
