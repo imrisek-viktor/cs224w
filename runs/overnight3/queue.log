@@ -1,0 +1,28 @@
+01:30 13 of 13 jobs to run
+01:30 started atat/cutoff_rc5_long_s0 pid 73645
+01:30 started atat/msg_k4_long_s0 pid 73646
+01:30 started atat/chem14_long_s0 pid 73647
+01:30 started atat/chem14_s1 pid 73648
+01:30 started atat/chem14hb_s1 pid 73649
+01:30 started atcg/chem14_s1 pid 73650
+01:30 started atcg/chem14hb_s1 pid 73651
+01:30 started atat/baserand_s0 pid 73652
+04:08 finished atcg/chem14_s1 exit 0
+04:08 started atat/chem14msg_s0 pid 76915
+04:10 finished atcg/chem14hb_s1 exit 0
+04:10 started atat/chem15_s0 pid 76958
+06:46 finished atat/baserand_s0 exit 0
+06:46 started atcg/baserand_s0 pid 80824
+06:49 finished atat/chem14_s1 exit 0
+06:49 started atcg/chem14msg_s0 pid 80867
+06:50 finished atat/chem14hb_s1 exit 0
+06:50 started atcg/chem15_s0 pid 80892
+08:36 finished atat/chem14msg_s0 exit 0
+08:41 finished atat/chem15_s0 exit 0
+09:06 finished atcg/baserand_s0 exit 0
+09:07 finished atcg/chem15_s0 exit 0
+09:10 finished atcg/chem14msg_s0 exit 0
+10:08 finished atat/chem14_long_s0 exit 0
+10:34 finished atat/msg_k4_long_s0 exit 0
+11:01 finished atat/cutoff_rc5_long_s0 exit 0
+11:01 all done
