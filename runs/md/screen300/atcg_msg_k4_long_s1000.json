@@ -1,0 +1,14 @@
+{
+  "run": "runs/overnight4/atcg/msg_k4_long_s0",
+  "mode": "langevin",
+  "T": 300.0,
+  "ps_done": 1.8800000000000001,
+  "stable": false,
+  "broken_at_ps": 1.3800000000000001,
+  "max_bond_change": 6.596644762948131,
+  "min_dist": 0.8524985015774255,
+  "mean_temp": 356.3096661287404,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 3.1408143804428423
+}

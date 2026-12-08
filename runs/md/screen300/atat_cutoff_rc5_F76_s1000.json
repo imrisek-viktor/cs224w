@@ -1,0 +1,14 @@
+{
+  "run": "runs/overnight4/atat/cutoff_rc5_F76_s0",
+  "mode": "langevin",
+  "T": 300.0,
+  "ps_done": 8.2,
+  "stable": false,
+  "broken_at_ps": 7.7,
+  "max_bond_change": 262.4502596965107,
+  "min_dist": 0.2285089034352973,
+  "mean_temp": 2610.728255130746,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 3.3903893755703436
+}

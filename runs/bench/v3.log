@@ -1,0 +1,116 @@
+runs/bench/sweep_atcg  device=cpu threads=1 bs=1 reps=300  (ms per call, median)
+model              edges   graph     E+F   total ms/config  f_mae
+all                 3017    0.08    4.52    4.60     4.598  1.902
+chem14              1112    0.08    2.72    2.82     2.816  1.603
+cutoff_rc3           865    0.11    2.11    2.22     2.225  2.265
+cutoff_rc4          1532    0.12    3.01    3.13     3.134  1.995
+cutoff_rc5          2364    0.15    4.41    4.58     4.579  2.010
+cutoff_rc6          3318    0.10    6.02    6.12     6.122  2.075
+msg_k2              1087    0.08    2.64    2.72     2.723  1.782
+msg_k4              1321    0.08    2.90    2.99     2.985  1.645
+nearest_k2          1087    0.08    2.65    2.72     2.723  1.803
+nearest_k4          1321    0.08    2.84    2.92     2.917  1.661
+teacher_k2          1098    0.08    2.57    2.65     2.646  1.959
+teacher_k4          1325    0.08    2.85    2.93     2.927  1.610
+wrote runs/bench/v3/atcg_cpu_bs1.json
+runs/bench/sweep_atcg  device=cpu threads=1 bs=32 reps=300  (ms per call, median)
+model              edges   graph     E+F   total ms/config  f_mae
+all                 3015    1.57  172.81  174.46     5.452  1.902
+chem14              1117    1.41   94.85   96.38     3.012  1.603
+cutoff_rc3           870    1.31   78.75   79.99     2.500  2.265
+cutoff_rc4          1544    1.58  111.38  113.55     3.548  1.995
+cutoff_rc5          2387    1.52  170.09  171.65     5.364  2.010
+cutoff_rc6          3333    1.62  233.86  235.47     7.358  2.075
+msg_k2              1091    1.42   94.59   95.94     2.998  1.782
+msg_k4              1323    1.52  107.57  109.15     3.411  1.645
+nearest_k2          1090    1.39   94.42   95.81     2.994  1.803
+nearest_k4          1323    1.44  104.33  105.75     3.305  1.661
+teacher_k2          1103    1.39   91.40   92.81     2.900  1.959
+teacher_k4          1330    1.71  104.62  106.37     3.324  1.610
+wrote runs/bench/v3/atcg_cpu_bs32.json
+runs/bench/sweep_atcg  device=mps threads=1 bs=1 reps=300  (ms per call, median)
+model              edges   graph     E+F   total ms/config  f_mae
+all                 3017    0.48    4.92    5.39     5.392  1.902
+chem14              1112    0.48    4.68    5.15     5.154  1.603
+cutoff_rc3           865    0.43    2.68    3.11     3.107  2.265
+cutoff_rc4          1532    0.43    2.84    3.28     3.280  1.995
+cutoff_rc5          2364    0.43    2.91    3.34     3.342  2.010
+cutoff_rc6          3318    0.42    2.91    3.34     3.336  2.075
+msg_k2              1087    0.48    4.81    5.30     5.304  1.782
+msg_k4              1321    0.52    5.29    5.79     5.793  1.645
+nearest_k2          1087    0.59    5.95    6.47     6.468  1.803
+nearest_k4          1321    0.51    5.11    5.62     5.618  1.661
+teacher_k2          1098    0.50    4.97    5.46     5.456  1.959
+teacher_k4          1325    0.48    4.83    5.30     5.300  1.610
+wrote runs/bench/v3/atcg_mps_bs1.json
+runs/bench/sweep_atcg  device=mps threads=1 bs=32 reps=300  (ms per call, median)
+model              edges   graph     E+F   total ms/config  f_mae
+all                 3015    0.65   19.58   20.24     0.632  1.902
+chem14              1117    0.62    9.99   10.61     0.331  1.603
+cutoff_rc3           870    0.58    7.55    8.12     0.254  2.265
+cutoff_rc4          1544    0.59   14.28   14.87     0.465  1.995
+cutoff_rc5          2387    0.61   20.62   21.23     0.663  2.010
+cutoff_rc6          3333    0.61   27.75   28.35     0.886  2.075
+msg_k2              1091    0.63    9.88   10.50     0.328  1.782
+msg_k4              1323    0.64   10.87   11.50     0.359  1.645
+nearest_k2          1090    0.62    9.84   10.46     0.327  1.803
+nearest_k4          1323    0.64   10.88   11.51     0.360  1.661
+teacher_k2          1103    0.62    9.88   10.49     0.328  1.959
+teacher_k4          1330    0.63   10.85   11.48     0.359  1.610
+wrote runs/bench/v3/atcg_mps_bs32.json
+runs/bench/sweep_atat  device=cpu threads=1 bs=1 reps=300  (ms per call, median)
+model              edges   graph     E+F   total ms/config  f_mae
+all                  998    0.04    1.76    1.79     1.793  1.051
+chem14               573    0.04    1.43    1.47     1.466  1.212
+cutoff_rc3           449    0.03    1.05    1.09     1.086  1.993
+cutoff_rc4           768    0.03    1.48    1.52     1.518  1.375
+cutoff_rc5          1187    0.04    2.02    2.06     2.061  1.294
+msg_k2               553    0.04    1.37    1.41     1.407  1.362
+msg_k4               668    0.04    1.48    1.52     1.518  1.075
+nearest_k2           549    0.04    1.35    1.39     1.386  1.496
+nearest_k4           668    0.04    1.51    1.55     1.548  1.116
+teacher_k2           569    0.04    1.36    1.40     1.398  1.611
+teacher_k4           682    0.04    1.50    1.54     1.539  1.091
+wrote runs/bench/v3/atat_cpu_bs1.json
+runs/bench/sweep_atat  device=cpu threads=1 bs=32 reps=300  (ms per call, median)
+model              edges   graph     E+F   total ms/config  f_mae
+all                  997    0.43   46.05   46.59     1.456  1.051
+chem14               573    0.39   32.39   32.82     1.026  1.212
+cutoff_rc3           449    0.37   27.96   28.35     0.886  1.993
+cutoff_rc4           770    0.42   57.22   57.66     1.802  1.375
+cutoff_rc5          1190    0.45   79.51   80.04     2.501  1.294
+msg_k2               552    0.38   31.90   32.33     1.010  1.362
+msg_k4               667    0.39   35.97   36.37     1.137  1.075
+nearest_k2           548    0.37   31.30   31.71     0.991  1.496
+nearest_k4           667    0.39   35.85   36.31     1.135  1.116
+teacher_k2           568    0.38   31.68   32.13     1.004  1.611
+teacher_k4           681    0.39   35.13   35.55     1.111  1.091
+wrote runs/bench/v3/atat_cpu_bs32.json
+runs/bench/sweep_atat  device=mps threads=1 bs=1 reps=300  (ms per call, median)
+model              edges   graph     E+F   total ms/config  f_mae
+all                  998    0.41    3.85    4.26     4.259  1.051
+chem14               573    0.41    3.71    4.12     4.119  1.212
+cutoff_rc3           449    0.41    2.35    2.76     2.755  1.993
+cutoff_rc4           768    0.41    2.50    2.91     2.909  1.375
+cutoff_rc5          1187    0.42    2.66    3.08     3.084  1.294
+msg_k2               553    0.41    3.72    4.13     4.133  1.362
+msg_k4               668    0.41    3.73    4.15     4.146  1.075
+nearest_k2           549    0.41    3.70    4.12     4.117  1.496
+nearest_k4           668    0.41    3.73    4.15     4.148  1.116
+teacher_k2           569    0.41    3.70    4.11     4.114  1.611
+teacher_k4           682    0.42    3.74    4.15     4.149  1.091
+wrote runs/bench/v3/atat_mps_bs1.json
+runs/bench/sweep_atat  device=mps threads=1 bs=32 reps=300  (ms per call, median)
+model              edges   graph     E+F   total ms/config  f_mae
+all                  997    0.50    8.16    8.65     0.270  1.051
+chem14               573    0.48    6.67    7.15     0.224  1.212
+cutoff_rc3           449    0.47    4.80    5.27     0.165  1.993
+cutoff_rc4           770    0.49    6.61    7.11     0.222  1.375
+cutoff_rc5          1190    0.50   11.01   11.51     0.360  1.294
+msg_k2               552    0.48    6.69    7.17     0.224  1.362
+msg_k4               667    0.48    7.05    7.53     0.235  1.075
+nearest_k2           548    0.48    6.60    7.09     0.221  1.496
+nearest_k4           667    0.49    7.05    7.54     0.236  1.116
+teacher_k2           568    0.48    6.62    7.10     0.222  1.611
+teacher_k4           681    0.49    7.00    7.49     0.234  1.091
+wrote runs/bench/v3/atat_mps_bs32.json

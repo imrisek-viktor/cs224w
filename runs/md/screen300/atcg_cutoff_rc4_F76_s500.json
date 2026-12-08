@@ -1,0 +1,14 @@
+{
+  "run": "runs/overnight4/atcg/cutoff_rc4_F76_s0",
+  "mode": "langevin",
+  "T": 300.0,
+  "ps_done": 2.27,
+  "stable": false,
+  "broken_at_ps": 1.77,
+  "max_bond_change": 0.7855727287523397,
+  "min_dist": 0.9355712542188178,
+  "mean_temp": 331.6166669814475,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 3.8528029088931985
+}

@@ -1,0 +1,14 @@
+{
+  "run": "runs/overnight5/atcg/chem4_s0",
+  "mode": "langevin",
+  "T": 300.0,
+  "ps_done": 1.7,
+  "stable": false,
+  "broken_at_ps": 1.2,
+  "max_bond_change": 10.17492030466249,
+  "min_dist": 0.5662393049908372,
+  "mean_temp": 454.96350488873077,
+  "etot_drift_kcal_per_ps": null,
+  "etot_sd": null,
+  "ms_per_step": 2.6020205722135654
+}

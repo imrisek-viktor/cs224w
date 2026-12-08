@@ -1,0 +1,15 @@
+00:59 6 of 6 jobs to run
+03:59 started atcg/cutoff_rc5_F76_s1 pid 11632
+04:00 started atat/chem16_s0 pid 11676
+04:18 started atat/chem4_s0 pid 11971
+04:26 started atcg/cutoff_rc4_F76_s1 pid 12297
+05:20 started atcg/chem16_s0 pid 13761
+05:21 started atcg/chem4_s0 pid 13812
+07:22 finished atcg/cutoff_rc4_F76_s1 exit 0
+07:51 finished atcg/chem4_s0 exit 0
+07:56 finished atcg/chem16_s0 exit 0
+07:58 finished atcg/cutoff_rc5_F76_s1 exit 0
+08:18 finished atat/chem16_s0 exit 0
+08:19 finished atat/chem4_s0 exit 0
+08:20 MD: 33 trajectories
+08:24 all done

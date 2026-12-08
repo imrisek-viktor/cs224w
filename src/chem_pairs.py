@@ -6,6 +6,8 @@
   chem14hb  chem14 + pairs between H-bonded partner bases at 3-4.5 Å (close to the k=4 budget).
   chem15    pairs three or four bonds apart beyond 3 Å (a rule-only list near the k=4 budget).
   chem14msg chem14 + the message-size k=2 pairs: does the learned ranking add anything past torsions?
+  chem4     pairs exactly four bonds apart beyond 3 Å (chem15 without the torsion pairs).
+  chem16    pairs three to five bonds apart beyond 3 Å: does widening the bond rule keep helping?
   baserand  random pairs inside one base, beyond 3 Å, NOT three bonds apart, as many as chem14:
             is it the torsion pairs specifically, or any long pair inside a base? (seed 0)
 Bonds and base relations as in src/edge_stats.py (median structure over training frames).
@@ -34,8 +36,10 @@ for m in ("atat", "atcg"):
     msg[P[:, 0], P[:, 1]] = msg[P[:, 1], P[:, 0]] = True
     pool = np.nonzero((r == "same base") & (d >= 3.0) & (h != 3))[0]
     rnd = np.zeros(len(d), bool); rnd[np.random.default_rng(0).choice(pool, c14.sum(), replace=False)] = True
+    c4 = (h == 4) & (d >= 3.0)
+    c16 = (h >= 3) & (h <= 5) & (d >= 3.0)
     for name, sel in (("chem14", c14), ("chem14hb", c14 | hb), ("chem15", c15), ("chem14msg", c14 | msg[iu]),
-                      ("baserand", rnd)):
+                      ("baserand", rnd), ("chem4", c4), ("chem16", c16)):
         P = np.stack([iu[0][sel], iu[1][sel]], 1)
         np.save(out / f"pairs_{name}.npy", P)
         print(f"{title:12s} {name:9s} {len(P):4d} pairs (k = {2 * len(P) / n:.1f} per atom), "
