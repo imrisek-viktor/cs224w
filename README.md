@@ -2,6 +2,10 @@
 
 CS224W project, Viktor Imrisek and Emiyare Ikwut-Ukwa.
 
+**Demo:** [colab/demo.ipynb](colab/demo.ipynb) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/imrisek-viktor/cs224w/blob/main/colab/demo.ipynb)
+walks through the PyTorch Geometric model, builds the three-bonds-apart edge list, evaluates trained
+checkpoints, trains a small model and runs a short MD simulation (runs on a free Colab CPU in a few minutes).
+
 > **⚠️ Warning:** results so far use a random frame split of a single MD trajectory, so test frames sit
 > 2–3 steps from training frames and absolute errors are optimistic. A blocked split with gaps is
 > now implemented (`src/make_split.py`, WRITEUP.md §1.1) and a rerun on it is in progress. `analysis/split_check.py` reproduces the leak numbers.
@@ -17,7 +21,7 @@ analysis/       tables and figures from finished runs
 experiments/    sweep launchers (job queues and launch scripts)
 runs/           experiment outputs, one directory per run
 data/           converted MD22 datasets, fragment labels, splits, selected edge lists
-colab/          Colab notebook (+ generator that embeds the current train.py)
+colab/          demo.ipynb (PyG demo, built by build_demo.py); older training notebook
 tests/          regression check for refactors
 ```
 
