@@ -1,15 +1,15 @@
-"""Figures for the blog post, in story order. Each title states the figure's one takeaway.
+"""Report figures (figs/fig1-7). Each title states the figure's takeaway.
 
   fig1_main.png       a 3 Å graph + 4 chosen edges per atom beats every cutoff
   fig2_rankings.png   with 2 edges per atom the selection rule matters; influence picks worst
   fig3_selection.png  what the rules pick: pairs three bonds apart (torsions) vs other
   fig4_influence.png  influence is mostly distance plus atom type
   fig5_reach.png      more reach between bases does not buy accuracy
-  fig6_curves.png     the gap opens early and stays through training
-  fig7_md.png         MD stability: every model fails within ps, the extra-edge ones sooner
+  fig6_curves.png     validation curves: cutoffs vs message size
+  fig7_md.png         MD stability: time until a bond breaks at 300 K
 
 Inputs: test.json/log.csv of the runs, runs/bench, runs/analysis/edge_stats.json (src/edge_stats.py),
-runs/md/screen300. Runs still missing (e.g. tonight's controls) are left out without error.
+runs/md/screen300. Runs not found by seeds() are skipped.
 usage: ./.venv/bin/python src/figures.py [fig1 fig2 ...]
 """
 import csv
@@ -28,7 +28,7 @@ MOLS = [("atcg", "AT-AT-CG-CG (118 atoms)"), ("atat", "AT-AT (60 atoms)")]
 C = {"cutoff": "#7F7F7F", "random": "#BDBDBD", "all": "#4D4D4D", "nearest": "#009E73",
      "teacher": "#E69F00", "msg": "#0072B2", "chem": "#CC79A7"}
 NAME = {"nearest": "nearest", "teacher": "teacher influence", "msg": "message size",
-        "chem": "chemistry (3 bonds apart)", "random": "random", "all": "all candidate pairs"}
+        "chem": "bond-graph rule", "random": "random", "all": "all candidate pairs"}
 INK, MUTED = "#222222", "#666666"
 plt.rcParams.update({"font.size": 10.5, "axes.titlesize": 12, "axes.titleweight": "bold", "axes.titlelocation": "left",
                      "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": "#999999",
@@ -41,7 +41,8 @@ plt.rcParams.update({"font.size": 10.5, "axes.titlesize": 12, "axes.titleweight"
 def seeds(m, name):
     """Test and val force MAE of every seed of a run name (e.g. 'msg_k4', 'cutoff_rc4')."""
     dirs = [Path(f"runs/edges_blocked/{m}/{name}")]
-    dirs += sorted(Path(f"runs/overnight/{m}").glob(f"{name}_s*")) + sorted(Path(f"runs/overnight2/{m}").glob(f"{name}_s*"))
+    for night in ("overnight", "overnight2", "overnight3", "overnight4", "overnight5"):
+        dirs += sorted(Path(f"runs/{night}/{m}").glob(f"{name}_s*"))
     out = []
     for d in dirs:
         if (d / "test.json").exists():
@@ -52,7 +53,8 @@ def seeds(m, name):
 
 
 def edges(m, name):
-    for f in (f"runs/bench/v2/{m}_cpu_bs1.json", f"runs/bench/{m}_cpu_bs1.json"):
+    """Directed edges per configuration, from the timing benchmark (runs/bench/v3, as in the report)."""
+    for f in (f"runs/bench/v3/{m}_cpu_bs1.json",):
         r = json.load(open(f))["results"]
         if name in r:
             return r[name]["edges"]
@@ -131,7 +133,9 @@ def fig2():
     fig.legend(handles, [NAME[k] for k in ("nearest", "teacher", "msg", "chem")], ncol=4, loc="lower center",
                bbox_to_anchor=(0.5, -0.04))
     fig.suptitle("When edges are scarce, the selection rule matters, and raw influence picks worst",
-                 x=0.01, ha="left", fontsize=13, fontweight="bold")
+                 x=0.01, ha="left", fontsize=13, fontweight="bold", y=1.04)
+    fig.text(0.01, 0.975, "bond-graph rule: every pair three bonds apart (2 per atom); the same plus H-bonded partner-base pairs (4 per atom)",
+             color=MUTED, fontsize=9.5)
     fig.tight_layout(rect=(0, 0.05, 1, 1)); fig.savefig(FIG / "fig2_rankings.png"); plt.close(fig)
 
 
@@ -212,7 +216,7 @@ def fig5():
             if s and f"{m}/{key}" in R:
                 ax.scatter(100 * R[f"{m}/{key}"]["stacked neighbour"], np.mean([v[0] for v in s]), marker=mk, s=55,
                            color=C[col], edgecolors="white", linewidths=1, zorder=3)
-        for gname, base in (("rc3_global", "cutoff_rc3"), ("msg_k4_global", "msg_k4")):
+        for gname in ("rc3_global", "msg_k4_global"):
             s = seeds(m, gname)
             if s:
                 ax.scatter(100, np.mean([v[0] for v in s]), marker="*", s=140, color=C["msg" if "msg" in gname else "cutoff"],
@@ -264,8 +268,10 @@ def fig7():
     rows = [("cutoff 3 Å", "cutoff_rc3", "cutoff"), ("cutoff 4 Å", "cutoff_rc4", "cutoff"),
             ("cutoff 5 Å", "cutoff_rc5", "cutoff"), ("3 Å + nearest k=4", "nearest_k4", "nearest"),
             ("3 Å + teacher k=4", "teacher_k4", "teacher"), ("3 Å + message size k=2", "msg_k2", "msg"),
-            ("3 Å + message size k=4", "msg_k4", "msg"), ("3 Å + all pairs", "all", "all")]
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4), sharey=True)
+            ("3 Å + message size k=4", "msg_k4", "msg"), ("3 Å + three bonds apart", "chem14", "chem"),
+            ("3 Å + all pairs", "all", "all"), ("cutoff 5 Å, same parameters", "cutoff_rc5_F76", "cutoff"),
+            ("cutoff 5 Å, 2× training (AT-AT-CG-CG only)", "cutoff_rc5_long", "cutoff")]
+    fig, axes = plt.subplots(1, 2, figsize=(11, 5), sharey=True)
     for ax, (m, title) in zip(axes, MOLS):
         for y, (lab, name, col) in enumerate(rows):
             for k, s in enumerate((0, 500, 1000)):
@@ -282,7 +288,7 @@ def fig7():
         ax.set_yticks([-y for y in range(len(rows))], [r[0] for r in rows]); ax.set_xlim(0, 10.8)
         ax.set_xlabel("time until a covalent bond breaks (ps)")
         ax.grid(axis="y", visible=False); ax.set_title(title, fontsize=11, fontweight="normal", color=MUTED)
-    fig.suptitle("Low force error is not stable MD: every model breaks within picoseconds, the extra-edge ones sooner",
+    fig.suptitle("Low force error is not stable MD: most models break a bond within a few ps, the more accurate ones sooner",
                  x=0.01, ha="left", fontsize=13, fontweight="bold", y=1.04)
     fig.text(0.01, 0.975, "Langevin MD at 300 K from 3 test frames per model; ▸ = still intact after 10 ps", color=MUTED, fontsize=9.5)
     fig.tight_layout(); fig.savefig(FIG / "fig7_md.png"); plt.close(fig)

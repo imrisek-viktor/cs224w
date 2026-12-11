@@ -50,8 +50,9 @@ def mae(m, name):
 
 _frames, _bench = {}, {}
 def n_edges(m, name):
-    """Edge count from the timing benchmark (runs/bench/v3) when it has the model, as quoted in the text;
-    otherwise 3 Å edges from the benchmark + both directions of the listed pairs closer than rl (test frames)."""
+    """Edge count from the timing benchmark (runs/bench/v3) when it has the model, as quoted in the text.
+    Otherwise cutoff edges (benchmark value at 3 Å, else counted on test frames) + both directions of the
+    listed pairs closer than rl (test frames)."""
     if m not in _bench:
         _bench[m] = {k: v["edges"] for k, v in json.load(open(f"runs/bench/v3/{m}_cpu_bs1.json"))["results"].items()}
     base = name.replace("_F76", "")

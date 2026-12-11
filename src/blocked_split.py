@@ -1,4 +1,4 @@
-"""Blocked train/val/test split with gaps (WRITEUP.md section 1.1) -> data/<name>_split_transfer.npz (differs from src/make_split.py's split).
+"""Blocked train/val/test split with gaps for src/transfer.py -> data/<name>_split_transfer.npz (not the src/make_split.py split).
 
 The trajectory is cut into B contiguous blocks; whole blocks go to train / val / test using a fixed
 shuffled block order (so all sets cover early and late parts of the run). Validation and test frames

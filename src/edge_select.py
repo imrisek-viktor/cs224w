@@ -13,8 +13,9 @@ the pairs the student lacks (median distance in [pool_lo, pool_hi)). They are ra
 and the top K = budget * n_atoms / 2 pairs are saved (each pair adds one edge per endpoint, so
 `budget` = extra edges per atom on average).
 
-usage: ./.venv/bin/python src/edge_select.py --data data/md22_AT-AT.npz \
-          --teacher runs/h1/cutoff_rc5 --student runs/h1/cutoff_rc3 --out data/edges/AT-AT
+usage: ./.venv/bin/python src/edge_select.py --data data/md22_AT-AT.npz --split data/md22_AT-AT_split.npz \
+          --teacher runs/edges_blocked/atat/cutoff_rc5 --student runs/edges_blocked/atat/cutoff_rc3 \
+          --budgets 4 --nconf 100 --out runs/edges_blocked/atat/edges
 writes <out>/influence.npz and <out>/pairs_<method>_k<budget>.npy
 """
 import argparse
@@ -83,7 +84,7 @@ def main():
     if a.split:
         tr = np.load(a.split)["tr"]
     else:
-        tr = T.random_split(len(D["E"]), a.ntrain, 0, 0)[0]  # same split as train.py
+        tr = T.random_split(len(D["E"]), a.ntrain, 0, 0)[0]  # train.py's random split
     z = torch.tensor(D["z"]); n = len(z)
     conf = D["R"][tr[np.linspace(0, len(tr) - 1, a.nconf).astype(int)]]
     dmed = np.median(np.linalg.norm(conf[:, :, None] - conf[:, None], axis=-1), axis=0)

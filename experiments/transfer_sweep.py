@@ -1,7 +1,7 @@
-"""Experiment B sweep: scratch vs fine-tune (vs frozen) on AT-AT-CG-CG, test error against N.
+"""Transfer sweep: scratch vs fine-tune (vs frozen) on AT-AT-CG-CG, test error against N.
 
 Runs on experiments/jobqueue.py: 3 jobs on the GPU (MPS) and 1 on the CPU at a time (~2.4x the throughput
-of a single job on an M1 Pro), each job on whichever device frees up first. Finished jobs (test.json present)
+of one job at a time), each job on whichever device frees up first. Finished jobs (test.json present)
 are skipped, so rerunning this script resumes the sweep; an interrupted job restarts from step 0.
 Per-job stdout in runs/transfer/<name>.out.
 

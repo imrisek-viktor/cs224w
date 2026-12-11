@@ -33,7 +33,7 @@ def job(m, kind, seed):
 
 
 jobs = []
-for m in ("atcg", "atat"):  # AT-AT-CG-CG first: shorter runs, and the headline molecule
+for m in ("atcg", "atat"):
     jobs += [job(m, "msg_k4", 0), job(m, "msg_k4", 1), job(m, "nearest_k4", 1)]
     jobs += [job(m, f"{meth}_k2", s) for s in (0, 1) for meth in ("msg", "nearest", "teacher")]
 jobs += [job("atcg", "cutoff_rc4", 1), job("atcg", "cutoff_rc5", 1), job("atcg", "teacher_k4", 1),

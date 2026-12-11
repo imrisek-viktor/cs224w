@@ -1,7 +1,7 @@
 """Score every extra edge of a trained all-pairs model (3 Å + every candidate pair in the extra channel).
 
 Each candidate pair p gets a multiplier w_p (= 1 in the trained model) on its extra-channel messages.
-  msg    mean size of the pair's messages, ||phi~(h_j, rbf(d)) f~(d)|| / norm, both directions, layers >= 2
+  msg    mean size of the pair's messages, ||phi~(h_j, rbf(d)) f~(d)|| / norm, summed over both directions and layers >= 2
   taylor first-order estimate of how much the training force loss rises if the pair is removed,
          -dL/dw_p at w = 1 (L = mean squared force error); positive = the model relies on it
 Averaged over `nconf` training configurations. Writes <edges>/prune_scores.npz and pairs_<score>_k<b>.npy.
@@ -30,6 +30,8 @@ torch.set_num_threads(a.threads)
 
 run = Path(a.sweep) / "all"
 A = json.load(open(run / "args.json")); Tj = json.load(open(run / "test.json"))
+if A.get("pairs") and not Path(A["pairs"]).exists():  # args.json may hold another machine's absolute path
+    A["pairs"] = "runs" + A["pairs"].split("/runs", 1)[1]
 D = np.load(A["data"]); tr = np.load(A["split"])["tr"]
 P = np.load(A["pairs"]); n = len(D["z"]); npair = len(P)
 pm = np.zeros((n, n), bool); pm[P[:, 0], P[:, 1]] = pm[P[:, 1], P[:, 0]] = True
@@ -82,7 +84,7 @@ for b in range(0, len(idx), a.bs):
     F = -torch.autograd.grad(E.sum(), pos, create_graph=True)[0]
     L = ((F - torch.tensor(D["F"][ib], dtype=torch.float32).reshape(-1, 3)) ** 2).mean()
     g = torch.autograd.grad(L, w)[0]
-    msg_s += msize.numpy() / B
+    msg_s += msize.numpy()  # summed over the batch's configurations
     tay_s += -g.numpy() * B
     print(f"{b + B}/{len(idx)}", flush=True, end="\r")
 msg_s /= len(idx)

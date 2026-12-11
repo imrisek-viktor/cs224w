@@ -1,4 +1,4 @@
-"""How close are test frames to training frames under the random split used in train.py?
+"""How close are test frames to training frames under train.py's random split (used before the blocked split)?
 
 Prints, per dataset: distance (in trajectory frames) from each test frame to its nearest training
 frame, and how fast forces decorrelate / atoms move with frame lag.

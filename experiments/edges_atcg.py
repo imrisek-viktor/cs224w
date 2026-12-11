@@ -5,6 +5,7 @@ influence gap lost to raw teacher influence and nearest, so only teacher / neare
 candidate pool = pairs with median distance 3-6 Å.
 All runs: 3 layers, 2000 train configs (same random split as atcg1), WSD schedule over 800 epochs
 (constant 5e-4, linear decay to 1e-6 over the last 150), stable checkpoints at 200 and 400.
+Redone on the blocked split in experiments/edges_blocked.py.
 
 Runs on experiments/jobqueue.py. Each job has a fixed device: expensive graphs on MPS (3 at a time), cheap
 ones on the CPU (2 at a time). Re-running skips finished runs and resumes unfinished ones.

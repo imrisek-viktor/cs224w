@@ -1,7 +1,8 @@
-"""Build colab/atcg2_colab.ipynb with the *current* src/train.py and analysis/summarize.py embedded.
+"""Build colab/atcg2_colab.ipynb (old Colab notebook for the runs/atcg2 dense/gated rerun) with the current
+src/train.py and analysis/summarize.py embedded. The committed notebook is the version that was run; re-running
+this overwrites it with today's code.
 
-Re-run after editing train.py so the notebook never drifts from the local code:
-    ./.venv/bin/python colab/make_notebook.py
+usage: ./.venv/bin/python colab/make_notebook.py
 """
 import json
 from pathlib import Path

@@ -1,7 +1,7 @@
 """Covalent fragments: connected components of the bond graph.
 
-Pairs (i, j) in different fragments are non-covalent "interface" pairs, the ground truth we use to
-check what the learned gates keep. Bonds: d_ij < r_cov(i) + r_cov(j) + 0.4 Å (median over frames,
+In MD22's DNA molecules each fragment is one nucleobase, so pairs in different fragments are
+non-covalent (between bases). Bonds: d_ij < r_cov(i) + r_cov(j) + 0.4 Å (median over frames,
 so a bond that stretches transiently doesn't split a fragment).
 
 usage: python src/fragments.py data/md22_AT-AT.npz data/md22_AT-AT-CG-CG.npz

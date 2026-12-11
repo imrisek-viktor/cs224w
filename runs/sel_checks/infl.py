@@ -1,4 +1,5 @@
-"""Influence of one cutoff model on nconf training configs (same spacing as edge_select) -> npy."""
+"""Influence of one cutoff model on nconf training configs (same spacing as edge_select) -> npy.
+usage: ./.venv/bin/python runs/sel_checks/infl.py <run dir> <out.npy> <nconf>"""
 import sys, json, numpy as np, torch
 sys.path.insert(0, "src")
 import edge_select as ES
