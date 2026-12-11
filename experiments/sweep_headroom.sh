@@ -4,7 +4,7 @@
 #   L in {2,3}, rc in {3,4} Å  -> receptive field 6, 8, 9, 12 Å
 #   cutoff-only vs dense (all long-range pairs up to 20 Å, g=1)
 # Layer 0 is always short-range only (matches the gated model), so L=2 has one long-range layer.
-# Fixed 600-epoch cosine schedule so every run ends converged on the same budget.
+# Fixed 600-epoch cosine schedule for every run (12 h cap per run).
 # Dense jobs share the Apple GPU (MPS); cutoff jobs run on CPU (3 threads each).
 cd "$(dirname "$0")/.."
 PY=./.venv/bin/python

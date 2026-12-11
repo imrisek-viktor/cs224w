@@ -14,14 +14,16 @@ Layer 0 is always short-range only, and the extra channel's output starts at zer
 as the plain cutoff model. Plain PyTorch (no PyG); the whole file is self-contained because
 colab/make_notebook.py embeds it in a notebook.
 
-Splits: a fixed random permutation (--ntrain/--nval/--ntest; leaks between sets, see WRITEUP.md 1.1) or
-a blocked split file from src/make_split.py (--split). LR schedules: plateau, cosine or wsd.
+Splits: a blocked split file from src/make_split.py (--split; used for all edge experiments) or a fixed
+random permutation (--ntrain/--nval/--ntest; early runs only, leaks between sets, see WRITEUP.md 1.1).
+LR schedules: plateau, cosine or wsd.
 
 Outputs in --out: args.json (arguments), log.csv (one row per epoch), best.pt (best-validation weights),
 last.pt (full state for --resume), stable_ep<N>.pt (--save_at), test.json (test metrics of best.pt).
 
-usage: ./.venv/bin/python src/train.py --data data/md22_AT-AT-CG-CG.npz --mode cutoff --rc 5 \
-          --ntrain 2000 --nval 500 --ntest 2000 --sched cosine --max_epochs 300 --device mps --out runs/x
+usage: ./.venv/bin/python src/train.py --data data/md22_AT-AT.npz --split data/md22_AT-AT_split.npz \
+          --mode pairs --rc 3 --rl 7 --pairs runs/edges_blocked/atat/edges/pairs_chem14.npy \
+          --sched wsd --max_epochs 1200 --decay_epochs 200 --hours 40 --device mps --out runs/x
 """
 import argparse
 import csv
@@ -95,7 +97,7 @@ class Interaction(nn.Module):
     def forward(self, h, se, le, norms, batch=None, nmol=None):
         # sums are divided by fixed average neighbour counts (like avg_num_neighbors in NequIP/MACE);
         # without this, ~40 long-range neighbours per atom swamp the update and training stalls.
-        # The long norm is the *dense* count, so a gate g_ij < 1 really shrinks the edge's contribution.
+        # In gated mode the long norm is the ungated count, so a gate g_ij < 1 really shrinks the edge's contribution.
         src, dst, rbf, wgt = se
         agg = torch.zeros_like(h).index_add_(0, dst, self.short.message(h, src, rbf) * wgt[:, None]) / norms[0]
         if self.long is not None and le is not None:

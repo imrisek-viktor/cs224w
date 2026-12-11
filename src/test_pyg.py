@@ -3,7 +3,6 @@
 usage: ./.venv/bin/python src/test_pyg.py [name ...]   (no names = run all)
 """
 import json
-import math
 import sys
 import time
 from pathlib import Path

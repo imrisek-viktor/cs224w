@@ -1,7 +1,8 @@
 """AT-AT edge-selection sweep: 3 Å graph + K selected extra edges vs plain 3/4/5 Å cutoff graphs.
 
 Edge lists come from src/edge_select.py (teacher runs/h1/cutoff_rc5, student runs/h1/cutoff_rc3).
-All runs: 3 layers, 3000 train configs, same (random) split.
+All runs: 3 layers, 3000 train configs, same (random) split. Redone on the blocked split in
+experiments/edges_blocked.py.
 LR schedule: warmup-stable-decay (WSD) over 1200 epochs: constant 5e-4, then a linear decay to 1e-6 over
 the last 200 epochs. Full training state is also kept at epochs 200/400/800 (stable_ep<N>.pt) so shorter
 budgets can be "finished" later with their own short decay.

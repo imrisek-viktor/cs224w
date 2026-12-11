@@ -10,7 +10,7 @@ Timings are medians over `--reps` calls, cycling through test configurations, af
 Models are interleaved round by round so background load hits them all alike.
 A check compares forces from this edge list with the full-graph path used in training (must match).
 
-usage: ./.venv/bin/python src/bench_eval.py --sweep runs/edges_blocked/atcg --device mps --bs 1
+usage: ./.venv/bin/python src/bench_eval.py --sweep runs/bench/sweep_atcg --device mps --bs 1 --out runs/bench/v3/atcg_mps_bs1.json
 """
 import argparse
 import json
@@ -58,6 +58,8 @@ N = R.shape[1]
 models = {}
 for p in runs:
     A = json.load(open(p / "args.json"))
+    if A.get("pairs") and not Path(A["pairs"]).exists():  # args.json may hold another machine's absolute path
+        A["pairs"] = "runs" + A["pairs"].split("/runs", 1)[1]
     T = json.load(open(p / "test.json"))
     pm = None
     if A["mode"] == "pairs":

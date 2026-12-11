@@ -31,14 +31,14 @@ ap.add_argument("--max_frames", type=int, default=200)
 ap.add_argument("--size", type=int, nargs=2, default=[640, 480])
 ap.add_argument("--fps", type=int, default=20)
 ap.add_argument("--highlight", default=None, help=".npy of atom pairs (0-based) to draw as dashes")
-ap.add_argument("--still", default=None, help="also save the first frame as a high-res PNG")
+ap.add_argument("--still", default=None, help="also save the first frame as a PNG")
 a = ap.parse_args()
 
 D = np.load(a.data)
 frag, _ = fragments(D["z"], D["R"][:: max(1, len(D["R"]) // 200)])
 tmp = Path(tempfile.mkdtemp())
 # subsample the trajectory into a new xyz
-blocks, lines = [], open(a.xyz).read().splitlines()
+lines = open(a.xyz).read().splitlines()
 n = int(lines[0]); nf = len(lines) // (n + 2)
 keep = list(range(0, nf, a.every))[: a.max_frames]
 with open(tmp / "traj.xyz", "w") as f:

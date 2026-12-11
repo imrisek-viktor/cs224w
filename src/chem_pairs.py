@@ -1,10 +1,10 @@
-"""Chemistry-only extra-edge lists (no trained model): controls for the learned rankings.
+"""Extra-edge lists from bond-graph rules (no trained model; chem14msg also adds the message-size picks).
 
   chem14    every pair three covalent bonds apart (i-a-b-j, sets a torsion angle) that is beyond 3 Å
             in the median training structure. Size is close to the k=2 budget (AT-AT 66 vs 60 pairs,
             AT-AT-CG-CG 126 vs 118).
   chem14hb  chem14 + pairs between H-bonded partner bases at 3-4.5 Å (close to the k=4 budget).
-  chem15    pairs three or four bonds apart beyond 3 Å (a rule-only list near the k=4 budget).
+  chem15    pairs three or four bonds apart beyond 3 Å (k ≈ 5 per atom).
   chem14msg chem14 + the message-size k=2 pairs: does the learned ranking add anything past torsions?
   chem4     pairs exactly four bonds apart beyond 3 Å (chem15 without the torsion pairs).
   chem16    pairs three to five bonds apart beyond 3 Å: does widening the bond rule keep helping?
@@ -12,7 +12,7 @@
             is it the torsion pairs specifically, or any long pair inside a base? (seed 0)
 Bonds and base relations as in src/edge_stats.py (median structure over training frames).
 
-usage: ./.venv/bin/python src/chem_pairs.py   (writes runs/edges_blocked/<mol>/edges/pairs_chem14*.npy)
+usage: ./.venv/bin/python src/chem_pairs.py   (writes runs/edges_blocked/<mol>/edges/pairs_<name>.npy for each list)
 """
 import sys
 from pathlib import Path

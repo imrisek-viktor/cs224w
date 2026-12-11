@@ -1,4 +1,4 @@
-"""Experiment B: does AT-AT pretraining save labels / training on AT-AT-CG-CG?
+"""Transfer AT-AT -> AT-AT-CG-CG: does AT-AT pretraining save labels / training on AT-AT-CG-CG?
 
 One run = one (method, N, seed) cell. Uses the blocked split (data/<name>_split_transfer.npz, from
 src/blocked_split.py) so test frames are >= 50 MD steps from any training frame.
@@ -8,7 +8,7 @@ methods
   finetune  init from a pretrained checkpoint (source-data e_scale / norms, so step 0 = zero-shot model),
             all weights trained
   frozen    as finetune, but the embedding and the first --freeze interaction layers stay fixed
-  zeroshot  finetune with 0 steps (only the energy offset is fit, on the N training frames)
+  zeroshot  same as finetune; run with --steps 0 so only the energy offset is fit (on the N training frames)
 
 Training is step-based (not epoch-based) so small N gets enough updates: Adam, linear warmup then
 cosine to 1e-6 over --steps, validation every --eval_every steps, best-validation weights evaluated on

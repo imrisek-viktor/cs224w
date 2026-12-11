@@ -1,4 +1,4 @@
-"""Summarize the experiment-B sweep (runs/transfer): tables + figure.
+"""Summarize the transfer sweep (experiments/transfer_sweep.py -> runs/transfer): tables + figure.
 
 Prints (markdown):
   1. test force MAE vs N per method (mean ± std over finished seeds, seed count)

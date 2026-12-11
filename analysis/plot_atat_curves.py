@@ -11,7 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]  # categorical slots 1-4 (validated default palette)
+C = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100"]
 STYLE = {"cutoff": "-", "dense": "--", "gated": ":"}
 INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#e4e3de"
 

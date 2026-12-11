@@ -6,9 +6,9 @@ the same checkpoints. src/pyg_check.py verifies it gives the same energies and f
   short channel  h_i += sum_{j: d_ij < rc}            phi(h_j, rbf(d_ij))  fc(d_ij; rc)   (every layer)
   extra channel       + sum_{(i,j) in list, d_ij < rl} phi~(h_j, rbf~(d_ij)) fc(d_ij; rl)  (layers >= 2)
 
-The extra list is a fixed set of atom pairs, chosen once per molecule (e.g. by message size, nearest
-distance or teacher influence); it is the same for every configuration, so building the graph per MD
-step costs one distance computation.
+The extra list is a fixed set of atom pairs, chosen once per molecule (e.g. all pairs three bonds
+apart, or the top pairs by message size); it is the same for every configuration, so building the graph
+per MD step costs one distance computation.
 
 usage:
     model = load_checkpoint("runs/overnight/atcg/msg_k2_s0")

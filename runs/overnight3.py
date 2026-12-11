@@ -3,7 +3,7 @@
   tier 1  chem14, chem14hb seed 1 (both molecules)
   tier 2  baserand   random long pairs inside a base, not three bonds apart, as many as chem14
           chem14msg  chem14 + message-size k=2 pairs
-          chem15     pairs three or four bonds apart beyond 3 Å (rule-only, near the k=4 budget)
+          chem15     pairs three or four bonds apart beyond 3 Å (rule-only, about 5 extra edges per atom)
           (lists from src/chem_pairs.py)
   tier 3  AT-AT at 2400 epochs instead of 1200 (decay 200): cutoff 5 Å, msg_k4, chem14   (started first)
 usage: nohup caffeinate -i ./.venv/bin/python runs/overnight3.py >> runs/overnight3/queue.log 2>&1 &

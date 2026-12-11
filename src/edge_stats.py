@@ -9,7 +9,7 @@
      model's 3 layers. Layer 1 uses only the 3 Å (short) edges, layers 2-3 short + extra:
      reach = (I + S)(I + U)(I + U) > 0, S = short adjacency, U = S or extra. Cutoff models: (I + S)^3.
 
-usage: ./.venv/bin/python src/edge_stats.py            (writes figs/sel_dist_*.png and prints tables)
+usage: ./.venv/bin/python src/edge_stats.py            (prints tables; writes figs/sel_dist_hist.png, runs/analysis/edge_stats.json)
 """
 import json
 import sys
@@ -128,7 +128,6 @@ GRAPHS += [("3 Å + all pairs", 3.0, "all"), ("3 Å + chem14", 3.0, "chem14"), (
 for m in ("atat", "atcg"):
     D, tr, z, n, frag, dmed, rel, title = setup(m)
     R = D["R"][tr[np.linspace(0, len(tr) - 1, 40).astype(int)]]
-    cross = frag[:, None] != frag[None]
     relmask = {q: (rel == q) for q in RELS[1:]}
     print(f"\n=== {title}: connectivity between bases (mean over 40 training frames) ===")
     print(f"{'graph':26s} {'edges/frame between bases':>36s} | {'reach within 3 layers (fraction of atom pairs)':>48s}")

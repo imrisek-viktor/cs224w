@@ -1,7 +1,7 @@
 """Check that the PyG model (src/pyg_model.py) reproduces src/train.py on trained checkpoints.
 
-For each run: same energies (up to the constant e_shift, which train.py adds and the PyG model leaves
-out) and the same forces on a batch of test configurations, plus the test force MAE on more frames.
+For each run: same energies and forces on 8 test configurations, plus the PyG model's force MAE on
+200 test frames.
 
 usage: ./.venv/bin/python src/pyg_check.py runs/overnight/atcg/msg_k2_s0 runs/edges_blocked/atcg/cutoff_rc4
 """
@@ -19,6 +19,8 @@ from train import Model, run_batch  # noqa: E402
 torch.set_num_threads(4)
 for run in map(Path, sys.argv[1:]):
     A = json.load(open(run / "args.json")); T = json.load(open(run / "test.json"))
+    if A.get("pairs") and not Path(A["pairs"]).exists():  # args.json may hold another machine's absolute path
+        A["pairs"] = "runs" + A["pairs"].split("/runs", 1)[1]
     D = np.load(A["data"]); S = np.load(A["split"])
     z, R, Fref = D["z"], D["R"], D["F"]
     idx = S["te"][np.linspace(0, len(S["te"]) - 1, 200).astype(int)]

@@ -7,10 +7,10 @@ Each step builds the graph like an MD code would: distances, d < rc, plus the fi
 
 Units: kcal/mol, Å, amu, ps. a [Å/ps²] = 418.4 · F [kcal/mol/Å] / m [amu].
 Stability, every --log steps:
-  bond  largest relative change of a covalent bond length (bonds from src/fragments.py on training frames)
+  bond  largest relative change of a covalent bond length (reference: median over training frames)
   dmin  smallest interatomic distance
-  frag  covalent fragments still intact (False once any bond is > 1.5x its reference)
-Writes <out>.xyz (every --save steps), <out>.npz (time series) and prints a summary.
+A bond counts as broken once it is > 1.5x its reference; the run stops 0.5 ps later.
+Writes <out>.xyz (every --save steps), <out>.npz (time series) and <out>.json (summary, also printed).
 
 usage: ./.venv/bin/python src/md.py runs/edges_blocked/atcg/teacher_k4 --mode langevin --ps 20 --out runs/md/atcg_teacher_k4
 """
@@ -50,6 +50,8 @@ torch.manual_seed(a.seed); rng = np.random.default_rng(a.seed)
 
 run = Path(a.run)
 A = json.load(open(run / "args.json")); T = json.load(open(run / "test.json"))
+if A.get("pairs") and not Path(A["pairs"]).exists():  # args.json may hold another machine's absolute path
+    A["pairs"] = "runs" + A["pairs"].split("/runs", 1)[1]
 D = np.load(A["data"]); S = np.load(A["split"]); tr, te = S["tr"], S["te"]
 z_np = D["z"]; n = len(z_np)
 pm = None

@@ -1,4 +1,4 @@
-"""What does the teacher's influence ranking add beyond distance? -> printed tables (+ optional json).
+"""What does the teacher's influence ranking add beyond distance? Prints tables.
 
 Uses runs/edges_blocked/<mol>/edges/influence.npz (teacher influence I_ij, median distances, candidate pool)
 written by src/edge_select.py, and covalent fragments (bases) from src/fragments.py.
