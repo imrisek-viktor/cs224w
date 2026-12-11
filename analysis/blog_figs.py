@@ -73,41 +73,39 @@ def n_edges(m, name):
 
 # ---------------------------------------------------------------- figure 3: error vs edges
 def fig_edges():
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4.4))
-    for ax, m in zip(axes, ("atat", "atcg")):
-        rs = (3, 4, 5) + ((6,) if m == "atcg" else ())
-        cx = [n_edges(m, f"cutoff_rc{r}") for r in rs]; cy = [np.mean(mae(m, f"cutoff_rc{r}")) for r in rs]
-        ax.plot(cx, cy, "-o", color=C["cutoff"], ms=6, lw=1.3, zorder=2)
-        for r, x, y in zip(rs, cx, cy):
-            ax.annotate(f"{r} Å", (x, y), textcoords="offset points", xytext=(4, 6), color=MUTED, fontsize=9)
-        for r in (4, 5):
-            v = mae(m, f"cutoff_rc{r}_F76")
-            ax.scatter(n_edges(m, f"cutoff_rc{r}"), np.mean(v), s=40, facecolors="white", edgecolors=C["cutoff"],
-                       linewidths=1.4, zorder=3)
-        pts = [("random_k4", "random", "X", 45), ("all", "all", "D", 40), ("nearest_k4", "nearest", "s", 42),
-               ("teacher_k4", "teacher", "^", 50), ("msg_k4", "msg", "o", 45), ("chem14", "chem", "*", 190)]
-        for name, c, mk, s in pts:
-            ax.scatter(n_edges(m, name), np.mean(mae(m, name)), marker=mk, s=s, color=C[c], zorder=4,
-                       edgecolors="white" if mk != "*" else INK, linewidths=0.5 if mk == "*" else 0.8)
-        x14, y14 = n_edges(m, "chem14"), np.mean(mae(m, "chem14"))
-        ax.annotate("3 bonds apart", (x14, y14), textcoords="offset points", xytext=(0, 12 if m == "atat" else -18), ha="center",
-                    color=C["chem"], fontsize=9.5, fontweight="bold")
-        ax.set_title(MOL[m][0], fontsize=11)
-        ax.set_xlabel("edges per configuration"); ax.set_ylabel("test force MAE (kcal/mol/Å)")
-        ax.set_ylim(0.95, 2.45)
-    h = [Line2D([], [], color=C["cutoff"], marker="o", lw=1.3, label="cutoff only"),
-         Line2D([], [], color=C["cutoff"], marker="o", ls="", mfc="white", mew=1.4,
-                label="cutoff, same parameters as ours"),
-         Line2D([], [], color=C["random"], marker="X", ls="", ms=7, label="3 Å + 4 random"),
-         Line2D([], [], color=C["all"], marker="D", ls="", label="3 Å + all candidate pairs"),
-         Line2D([], [], color=C["nearest"], marker="s", ls="", label="3 Å + 4 nearest"),
-         Line2D([], [], color=C["teacher"], marker="^", ls="", ms=7, label="3 Å + 4 by influence"),
-         Line2D([], [], color=C["msg"], marker="o", ls="", label="3 Å + 4 by message size"),
-         Line2D([], [], color=C["chem"], marker="*", ls="", ms=13, mec=INK, mew=0.5,
-                label="3 Å + all pairs 3 bonds apart (≈2 per atom)")]
-    fig.legend(handles=h, loc="lower center", ncol=4, bbox_to_anchor=(0.5, -0.1), fontsize=9)
-    fig.tight_layout()
-    fig.savefig(FIG / "blog_fig3_edges.png"); plt.close(fig)
+    """Blog Figure 3: plain cutoffs (line) and the 3 Å graph plus extra edges (markers). Matches the draft's style:
+    Okabe-Ito colours, black axes, legend underneath; no parameter-matched cutoffs or all-candidate control."""
+    col = {"cutoff": "#8A8F99", "random": "#B9A6D6", "nearest": "#009E73", "teacher": "#E69F00",
+           "msg": "#0072B2", "chem": "#C8382B"}
+    with plt.rc_context({"axes.edgecolor": "black", "xtick.color": "black", "ytick.color": "black",
+                         "axes.labelcolor": "black", "font.size": 11, "grid.color": "#E8E8E8"}):
+        fig, axes = plt.subplots(1, 2, figsize=(10, 4.4))
+        for ax, m in zip(axes, ("atat", "atcg")):
+            rs = (3, 4, 5) + ((6,) if m == "atcg" else ())
+            cx = [n_edges(m, f"cutoff_rc{r}") for r in rs]; cy = [np.mean(mae(m, f"cutoff_rc{r}")) for r in rs]
+            ax.plot(cx, cy, "-o", color=col["cutoff"], ms=8, lw=1.6, zorder=2)
+            for r, x, y in zip(rs, cx, cy):
+                ax.annotate(f"{r} Å", (x, y), textcoords="offset points", xytext=(6, 8), color=col["cutoff"],
+                            fontsize=11)
+            for name, c, mk, s in (("random_k4", "random", "X", 110), ("nearest_k4", "nearest", "s", 90),
+                                   ("teacher_k4", "teacher", "^", 100), ("msg_k4", "msg", "o", 90),
+                                   ("chem14", "chem", "*", 260)):
+                ax.scatter(n_edges(m, name), np.mean(mae(m, name)), marker=mk, s=s, color=col[c], zorder=4,
+                           edgecolors="white", linewidths=0.6)
+            ax.set_title(MOL[m][0], fontsize=13)
+            ax.set_xlabel("edges per molecule", fontsize=12); ax.set_ylabel("test force MAE (kcal/mol/Å)", fontsize=12)
+            ax.set_ylim(0.9, 2.5)
+            ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(100 if m == "atat" else 500))
+        h = [Line2D([], [], color=col["cutoff"], marker="o", ms=8, lw=1.6, label="cutoff only"),
+             Line2D([], [], color=col["random"], marker="X", ls="", ms=9, label="3 Å + 4 random"),
+             Line2D([], [], color=col["nearest"], marker="s", ls="", ms=8, label="3 Å + 4 nearest"),
+             Line2D([], [], color=col["teacher"], marker="^", ls="", ms=9, label="3 Å + 4 by influence"),
+             Line2D([], [], color=col["msg"], marker="o", ls="", ms=8, label="3 Å + 4 by message size"),
+             Line2D([], [], color=col["chem"], marker="*", ls="", ms=14, label="3 Å + three bonds apart")]
+        fig.legend(handles=h, loc="lower center", ncol=3, bbox_to_anchor=(0.5, -0.13), fontsize=11,
+                   columnspacing=2.0, handletextpad=0.6)
+        fig.tight_layout()
+        fig.savefig(FIG / "blog_fig3_edges.png"); plt.close(fig)
 
 
 # ---------------------------------------------------------------- three bonds apart
@@ -157,8 +155,40 @@ def fig_three_bonds():
     fig.savefig(FIG / "blog_fig_three_bonds.png"); plt.close(fig)
 
 
+# ---------------------------------------------------------------- transfer AT-AT -> AT-AT-CG-CG
+def fig_transfer():
+    """Test force MAE on AT-AT-CG-CG vs number of training configurations: from scratch vs fine-tuned from the AT-AT
+    5 Å model, same number of steps per N (runs/transfer, mean over seeds, dots = seeds). Log-scale x axis."""
+    import glob
+    Ns = (25, 50, 100, 250, 500, 1000, 2000)
+    col = {"scratch": "#8A8F99", "finetune": "#0072B2"}
+    lab = {"scratch": "trained from scratch", "finetune": "fine-tuned from the AT-AT model"}
+    with plt.rc_context({"axes.edgecolor": "black", "xtick.color": "black", "ytick.color": "black",
+                         "axes.labelcolor": "black", "font.size": 11, "grid.color": "#E8E8E8"}):
+        fig, ax = plt.subplots(figsize=(7.5, 4.2))
+        for kind in ("scratch", "finetune"):
+            means = []
+            for n in Ns:
+                v = [json.load(open(f))["f_mae"] for f in sorted(glob.glob(f"runs/transfer/{kind}_n{n}_s[0-9]/test.json"))]
+                means.append(np.mean(v))
+                ax.scatter([n] * len(v), v, s=10, color=col[kind], alpha=0.45, zorder=2, linewidths=0)
+            ax.plot(Ns, means, "-o", color=col[kind], ms=7, lw=1.8, label=lab[kind], zorder=3)
+            for n, m in zip(Ns, means):
+                if n in (25, 2000):
+                    ax.annotate(f"{m:.2f}", (n, m), textcoords="offset points", xytext=(0, 9), ha="center",
+                                fontsize=10, color=col[kind])
+        ax.set_xscale("log"); ax.set_xticks(Ns); ax.set_xticklabels([str(n) for n in Ns])
+        ax.minorticks_off()
+        ax.set_xlabel("AT-AT-CG-CG training configurations, N (log scale)", fontsize=12)
+        ax.set_ylabel("test force MAE (kcal/mol/Å)", fontsize=12)
+        ax.set_ylim(0, 8.6)
+        ax.legend(loc="upper right", frameon=False, fontsize=11)
+        fig.tight_layout()
+        fig.savefig(FIG / "blog_fig_transfer.png"); plt.close(fig)
+
+
 if __name__ == "__main__":
-    fig_edges(); fig_three_bonds()
+    fig_edges(); fig_three_bonds(); fig_transfer()
     for m in ("atat", "atcg"):
         for n in ("cutoff_rc3", "cutoff_rc4", "cutoff_rc5", "msg_k4", "chem14", "chem15"):
             if runs(m, n):
